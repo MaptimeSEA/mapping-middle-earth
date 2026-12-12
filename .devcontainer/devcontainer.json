@@ -1,0 +1,19 @@
+{
+  // Zero-install fallback: open this repository in GitHub Codespaces
+  // (green "Code" button on GitHub > Codespaces > Create codespace).
+  // It runs the same ./setup.sh as a laptop would, on a Linux machine in the cloud.
+  "name": "Mapping Middle-earth",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "postCreateCommand": "./setup.sh",
+  "hostRequirements": { "cpus": 2, "memory": "4gb", "storage": "16gb" },
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python", "ms-toolsai.jupyter"],
+      "settings": {
+        "python.defaultInterpreterPath": "${containerWorkspaceFolder}/.pixi/envs/default/bin/python",
+        "jupyter.kernels.excludePythonEnvironments": ["/usr/bin/python3", "/bin/python3"]
+      }
+    },
+    "codespaces": { "openFiles": ["workshop.ipynb"] }
+  }
+}

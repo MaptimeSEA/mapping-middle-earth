@@ -1,0 +1,31 @@
+# Fallback for people who already use conda / mamba / micromamba.
+# The recommended route is ./setup.sh (or setup.bat), which uses pixi instead.
+#
+#   conda env create -f environment.yml
+#   conda activate middle-earth
+#   jupyter lab workshop.ipynb
+#
+# Keep this list in step with pixi.toml.
+name: middle-earth
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.12
+  # --- OCR ---
+  - ocrmypdf          # brings Tesseract and its English language data
+  - pdfminer.six
+  - rapidfuzz
+  # --- Georeferencing ---
+  - pyproj            # PROJ
+  - rasterio          # GDAL
+  - geopandas
+  # --- Lidar ---
+  - python-pdal       # PDAL
+  # --- Visualisation ---
+  - pydeck            # deck.gl
+  - matplotlib-base
+  - pillow
+  # --- Notebook ---
+  - jupyterlab
+  - ipykernel

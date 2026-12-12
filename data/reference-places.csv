@@ -1,0 +1,36 @@
+name,kind,col,row
+Angmar,region,1763.8,370.4
+Erebor,landmark,2730.0,411.4
+Lake Evendim,water,1083.8,481.6
+Esgaroth,settlement,2793.0,500.9
+Mirkwood,forest,2518.0,633.4
+Bree,settlement,1261.3,675.9
+Rivendell,settlement,1929.1,682.9
+Hobbiton,settlement,994.0,689.2
+The Shire,region,957.85,710.1500000000001
+Old Forest,forest,1134.15,744.25
+Grey Havens,settlement,694.75,751.8
+Running,water,3085.6,773.0
+Hollin,region,1735.2,968.3
+Moria,settlement,1913.5,1036.9
+Lórien,forest,2050.1,1128.4
+Rhûn,region,3668.0,1166.4
+Fangorn,forest,1943.3,1383.7
+Isengard,settlement,1621.8,1486.5
+Isen,water,1653.5,1567.3
+Emyn Muil,mountains,2441.15,1578.65
+East Emnet,region,2204.0,1590.3
+West Emnet,region,2019.75,1590.65
+Dead Marshes,water,2576.9,1629.7
+Helm's Deep,settlement,1655.4,1633.9
+Morannon,landmark,2840.0,1648.3
+Edoras,settlement,2048.7,1651.1
+Barad-dûr,settlement,3084.5,1782.4
+Mount Doom,landmark,2964.5,1841.5
+Cirith Ungol,landmark,2860.5,1904.1
+Minas Tirith,settlement,2522.5,1921.2
+Anfalas,region,1665.5,2001.2
+Mordor,region,3273.0,2070.4
+Dol Amroth,settlement,1979.15,2110.35
+Harad,region,3168.0,2773.4
+Umbar,settlement,2145.8,3000.5

@@ -1,0 +1,120 @@
+# Mapping Middle-earth
+
+**OCR, georeferencing and lidar with open source Python.** A [Maptime Seattle](https://maptimeseattle.org) workshop.
+
+We take a picture of a map of Middle-earth and turn it into real geographic data, using only free and open source software:
+
+1. **OCR**: teach the computer to read the place names off the map.
+2. **Georeferencing**: build a coordinate system for Middle-earth (with the Shire in England, as Tolkien intended), cut the map into UTM zones, and wrap it around a globe.
+3. **Lidar**: work out where Seattle is in Middle-earth, then visit it in a survey made of 31 billion laser measurements.
+
+Everything happens in one Jupyter notebook: [`workshop.ipynb`](workshop.ipynb).
+
+## Set up (please do this before the workshop)
+
+Setup downloads about 500 MB, so do it at home rather than on the venue wifi. It takes one step and about five minutes.
+
+**1. Get this folder.** Click the green **Code** button on GitHub and choose **Download ZIP**, then unzip it. (Or `git clone` it, if you use git.)
+
+**2. Run the setup script.**
+
+| Your computer | What to do |
+|---|---|
+| **Windows** | Double-click **`setup.bat`** |
+| **macOS** | Open Terminal, type `cd ` (with a space), drag this folder onto the Terminal window, press Enter. Then run `./setup.sh` |
+| **Linux** | In a terminal in this folder, run `./setup.sh` |
+
+When it ends with **"All set. Welcome to Middle-earth."** you are done.
+
+**3. Open the workshop.** Double-click **`start.bat`** (Windows) or run **`./start.sh`** (macOS, Linux). The notebook opens in your browser.
+
+### What does setup install?
+
+Everything goes **inside this folder** and nowhere else. It does not change your system Python, your PATH or any settings, and it needs no administrator password. To uninstall, delete the folder.
+
+The script downloads [pixi](https://pixi.sh), a small open source installer, and pixi then fetches Python and every library the workshop uses from [conda-forge](https://conda-forge.org), a community-run package repository.
+
+### Other ways in
+
+**Nothing to install: GitHub Codespaces.** If setup fails, or you are on a Chromebook, a tablet or a locked-down work laptop, run the workshop in your browser instead. On the GitHub page for this repository click **Code → Codespaces → Create codespace**. After a few minutes of automatic setup, open `workshop.ipynb` and, if asked to pick a kernel, choose the one in `.pixi/envs/default`. You need a free GitHub account.
+
+**Already use conda or mamba?**
+
+```
+conda env create -f environment.yml
+conda activate middle-earth
+jupyter lab workshop.ipynb
+```
+
+### Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| macOS: `permission denied: ./setup.sh` | Run `bash setup.sh` instead |
+| macOS: a warning that the script is from an unidentified developer | Run it from Terminal as described above, not by double-clicking |
+| Windows: setup fails with an error about path length | Move the folder somewhere short, such as `C:\middle-earth`, and run `setup.bat` again |
+| Windows: "Windows protected your PC" | Click **More info**, then **Run anyway** |
+| Setup stops part-way (wifi dropped) | Run it again. It picks up where it left off |
+| The first notebook cell lists something as `MISSING` | Run setup again, then restart the notebook (**Kernel → Restart Kernel**) |
+| The globe or the 3D view is a blank box | These are drawn by your browser and need an internet connection the first time. Check the wifi, then re-run the cell |
+| No internet during Part 3 | The lidar cell has a line to un-comment that uses a copy shipped in `data/` |
+| OCR found different places from the presenter | Normal. Un-comment `places = ocr.load_reference_places()` at the end of Part 1 |
+
+## What is in this folder
+
+| | |
+|---|---|
+| `workshop.ipynb` | The workshop. Start here |
+| `middle_earth/` | A small helper library that keeps the notebook short. `ocr.py`, `georef.py`, `globe.py` and `lidar.py` match the parts of the workshop |
+| `data/` | The map, a list of place names, country outlines, cities and a lidar sample. Sources and licences are in [`data/README.md`](data/README.md) |
+| `output/` | Everything the notebook creates. Safe to delete |
+| `setup.sh`, `setup.bat`, `start.sh`, `start.bat` | Setup and launch scripts |
+| `pixi.toml`, `environment.yml` | The list of software to install |
+| `scripts/build_data.py` | How the files in `data/` were made |
+| `tests/` | Quick tests of the helper library |
+
+## Standing on the shoulders of open source
+
+Every tool in this workshop is free and open source. The notebook introduces each one as it appears.
+
+| Project | What it does here | Licence |
+|---|---|---|
+| [OCRmyPDF](https://ocrmypdf.readthedocs.io) | Adds a searchable text layer to the map | MPL-2.0 |
+| [Tesseract](https://github.com/tesseract-ocr/tesseract) | The OCR engine that does the reading | Apache-2.0 |
+| [pdfminer.six](https://pdfminersix.readthedocs.io) | Reads the words and their positions back out of the PDF | MIT |
+| [RapidFuzz](https://rapidfuzz.github.io/RapidFuzz/) | Fuzzy matching, to forgive OCR typos | MIT |
+| [Pillow](https://python-pillow.github.io) and [NumPy](https://numpy.org) | Image clean-up before OCR | MIT-CMU, BSD-3-Clause |
+| [PROJ](https://proj.org) and [pyproj](https://pyproj4.github.io/pyproj/) | Coordinate systems, projections and distances | MIT |
+| [GDAL](https://gdal.org) and [Rasterio](https://rasterio.readthedocs.io) | GeoTIFFs, and warping the map into UTM | MIT, BSD-3-Clause |
+| [GeoPandas](https://geopandas.org), [Shapely](https://shapely.readthedocs.io) and [pandas](https://pandas.pydata.org) | Tables of places with geometry | BSD-3-Clause |
+| [PDAL](https://pdal.io) | Fetches and processes the lidar point cloud | BSD-3-Clause |
+| [deck.gl](https://deck.gl) and [pydeck](https://deckgl.readthedocs.io) | The globe and the 3D point cloud | MIT, Apache-2.0 |
+| [Matplotlib](https://matplotlib.org) | Plots and the hillshade | PSF-style |
+| [JupyterLab](https://jupyter.org) | The notebook | BSD-3-Clause |
+| [pixi](https://pixi.sh) and [conda-forge](https://conda-forge.org) | Install all of the above | BSD-3-Clause |
+
+The data is open too: the map is by Ian Alexander (CC BY-SA 4.0, Wikimedia Commons), country outlines and cities are from Natural Earth (public domain), and the lidar is from the USGS 3D Elevation Program (public domain). Details are in [`data/README.md`](data/README.md).
+
+## The coordinate system, in brief
+
+- **Anchor.** Tolkien wrote (Letter 294) that Hobbiton is meant to be at about the latitude of Oxford. Hobbiton is pinned to the centre of Oxford.
+- **Scale.** The same letter says Minas Tirith is 600 miles south. That sets how many metres one pixel covers.
+- **Projection.** Azimuthal equidistant, centred on Hobbiton. Distance and direction from Bag End are exact, and the projection covers the whole world, so every place on Earth has Middle-earth coordinates.
+- **UTM.** The georeferenced map is then cut along UTM zone boundaries and warped into each zone's standard coordinate system (`EPSG:32628` to `EPSG:32636`).
+
+All of these are single lines in the notebook, and changing them is one of the exercises.
+
+## Bringing your own map
+
+The notebook works on any image of Middle-earth. Put your image in `data/`, point `MAP_IMAGE` at it in the first cell of Part 1, and add any place names it uses to `data/gazetteer.csv`. The ink colours in `ocr.isolate_ink` are tuned to the workshop map, so a different map may need different thresholds, or may read well enough without that step.
+
+The well-known published maps of Middle-earth are under copyright. That is why this repository ships a freely licensed sketch map instead.
+
+## Notes for the presenter
+
+- Run `./setup.sh` (or `setup.bat`) yourself before sharing the repository, on each kind of computer you can get hold of. See the note about `pixi.lock` below.
+- `.pixi-home/bin/pixi run run-all` runs the whole notebook start to finish and saves the result as `output/workshop-executed.ipynb`. It takes about a minute and makes a good pre-flight check.
+- `.pixi-home/bin/pixi run test` runs the helper library's tests.
+- The first time `setup.sh` runs it creates `pixi.lock`, which records the exact version of every package. Commit that file. Attendees then get precisely the versions you tested with.
+- The notebook is saved without outputs on purpose. Run with outputs it grows to about 25 MB, mostly the two globes and the point cloud.
+- Part 3 fetches about 390,000 points from a public USGS bucket in about two seconds. If the venue wifi is bad, the commented-out line in that cell switches to the copy in `data/`.

@@ -1,0 +1,85 @@
+name,kind,aliases
+Hobbiton,settlement,
+Bree,settlement,
+Rivendell,settlement,Imladris
+Grey Havens,settlement,Mithlond
+Weathertop,landmark,Amon Sul
+Moria,settlement,Khazad-dum
+Isengard,settlement,Orthanc
+Helm's Deep,settlement,Helms Deep
+Edoras,settlement,
+Minas Tirith,settlement,
+Dol Amroth,settlement,
+Morannon,landmark,Black Gate
+Barad-dûr,settlement,Barad-dur
+Mount Doom,landmark,Mt. Doom;Orodruin
+Cirith Ungol,landmark,
+Erebor,landmark,Lonely Mountain
+Esgaroth,settlement,Lake-town
+Umbar,settlement,
+Osgiliath,settlement,
+Minas Morgul,settlement,
+Pelargir,settlement,
+Dale,settlement,
+Dol Guldur,settlement,
+Tharbad,settlement,
+Fornost,settlement,
+Annúminas,settlement,Annuminas
+Carn Dûm,settlement,Carn Dum
+Bucklebury,settlement,
+Michel Delving,settlement,
+Caras Galadhon,settlement,
+Dunharrow,settlement,
+The Shire,region,Shire
+Arnor,region,
+Eriador,region,
+Lindon,region,
+Angmar,region,
+Hollin,region,Eregion
+Dunland,region,
+Enedwaith,region,
+Rohan,region,
+Gondor,region,
+Mordor,region,
+Rhovanion,region,
+Rhûn,region,Rhun
+Harad,region,
+Khand,region,
+Anfalas,region,
+Belfalas,region,
+Lebennin,region,
+Ithilien,region,
+The Wold,region,
+Westfold,region,
+Eastfold,region,
+West Emnet,region,
+East Emnet,region,
+Forodwaith,region,
+Minhiriath,region,
+Anórien,region,Anorien
+Mirkwood,forest,
+Fangorn,forest,
+Lórien,forest,Lorien;Lothlorien
+Old Forest,forest,
+Misty Mountains,mountains,
+Ered Luin,mountains,Blue Mountains
+Ered Mithrin,mountains,Grey Mountains
+Ered Nimrais,mountains,White Mountains
+Ered Lithui,mountains,Ash Mountains
+Ephel Dúath,mountains,Ephel Duath
+Iron Hills,mountains,
+Hills of Evendim,mountains,
+Barrow-downs,mountains,Barrow downs
+Emyn Muil,mountains,
+Lake Evendim,water,Evendim
+Sea of Rhûn,water,Sea of Rhun
+Dead Marshes,water,
+Anduin,water,River Anduin
+Lune,water,R.Lune
+Baranduin,water,R.Baranduin;Brandywine
+Gwathló,water,R.Gwathlo
+Mitheithel,water,R.Mitheithel;Hoarwell
+Bruinen,water,R.Bruinen;Loudwater
+Isen,water,R.Isen
+Entwash,water,R.Entwash
+Running,water,R.Running;River Running

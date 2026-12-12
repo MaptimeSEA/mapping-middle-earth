@@ -1,0 +1,134 @@
+"""Quick tests of the helper library.    pixi run test
+
+They need no internet and finish in a few seconds. They do not run OCR;
+`pixi run run-all` executes the whole notebook for that.
+"""
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import pandas as pd
+
+from middle_earth import DATA, georef, lidar, ocr
+
+
+def word(text, col, row, width=None, height=20, line=0):
+    return {"text": text, "col": col, "row": row, "width": width or 12 * len(text), "height": height, "line": line}
+
+
+class UtmZones(unittest.TestCase):
+    def test_known_places(self):
+        self.assertEqual(str(georef.utm_zone(*georef.OXFORD)), "30N")
+        self.assertEqual(georef.utm_zone(*georef.OXFORD).epsg, 32630)
+        self.assertEqual(georef.utm_zone(*lidar.SPACE_NEEDLE).epsg, 32610)
+        self.assertEqual(georef.utm_zone(151.21, -33.87).epsg, 32756)  # Sydney: southern hemisphere
+
+    def test_whole_world(self):
+        self.assertEqual(georef.utm_zone(-180, 0).number, 1)
+        self.assertEqual(georef.utm_zone(179.9, 0).number, 60)
+        self.assertEqual(georef.utm_zone(180, 0).number, 1)  # wraps around
+        for lon in range(-180, 180):
+            zone = georef.utm_zone(lon + 0.5, 10)
+            self.assertTrue(zone.west <= lon + 0.5 < zone.east)
+
+    def test_zone_names_match_pyproj(self):
+        self.assertEqual(georef.utm_zone(*georef.OXFORD).crs.name, "WGS 84 / UTM zone 30N")
+
+
+class Matching(unittest.TestCase):
+    def test_simplify(self):
+        self.assertEqual(ocr.simplify("Barad-dûr"), "baraddur")
+        self.assertEqual(ocr.simplify("Helm's Deep"), "helms deep")
+
+    def test_typos_are_forgiven(self):
+        words = pd.DataFrame([word("Hgbbiton", 500, 300), word("eEdoras", 900, 700)])
+        places = ocr.match_places(words)
+        self.assertIn("Hobbiton", places.index)
+        self.assertIn("Edoras", places.index)
+
+    def test_labels_split_over_two_lines(self):
+        words = pd.DataFrame([word("Minas", 1000, 500), word("Tirith", 1004, 528), word("Bree", 200, 100)])
+        places = ocr.match_places(words)
+        self.assertIn("Minas Tirith", places.index)
+        self.assertAlmostEqual(places.loc["Minas Tirith", "row"], 514)
+
+    def test_labels_side_by_side(self):
+        words = pd.DataFrame([word("Mt.", 1000, 500), word("Doom", 1055, 500)])
+        self.assertIn("Mount Doom", ocr.match_places(words).index)
+
+    def test_rubbish_is_ignored(self):
+        words = pd.DataFrame([word("ss", 10, 10), word("Ww-", 50, 50), word("xqzvkj", 90, 90)])
+        self.assertEqual(len(ocr.match_places(words)), 0)
+
+
+class Data(unittest.TestCase):
+    def test_gazetteer(self):
+        gazetteer = ocr.load_gazetteer()
+        self.assertFalse(gazetteer.name.duplicated().any())
+        self.assertIn("Hobbiton", set(gazetteer.name))
+
+    def test_reference_places_cover_the_anchor_points(self):
+        places = ocr.load_reference_places()
+        for name in ("Hobbiton", "Minas Tirith"):
+            self.assertIn(name, places.index)
+        self.assertGreater(places.loc["Minas Tirith", "row"], places.loc["Hobbiton", "row"])  # further south
+
+    def test_shipped_files_exist(self):
+        for filename in ("middle-earth.png", "countries.geojson", "cities.csv", "seattle-center.laz"):
+            self.assertTrue((DATA / filename).exists(), filename)
+
+
+class Georeferencing(unittest.TestCase):
+    def test_reference_places_land_where_the_notebook_says(self):
+        """Repeat the notebook's Part 2 on the saved OCR results."""
+        import geopandas as gpd
+        import pyproj
+        from rasterio.transform import from_origin
+
+        places = ocr.load_reference_places()
+        hobbiton, minas_tirith = places.loc["Hobbiton"], places.loc["Minas Tirith"]
+        metres_per_pixel = 600 * georef.MILE / (minas_tirith.row - hobbiton.row)
+        crs = pyproj.CRS.from_proj4(
+            f"+proj=aeqd +lon_0={georef.OXFORD[0]} +lat_0={georef.OXFORD[1]} +datum=WGS84 +units=m"
+        )
+        transform = from_origin(-hobbiton.col * metres_per_pixel, hobbiton.row * metres_per_pixel,
+                                metres_per_pixel, metres_per_pixel)
+        east, north = transform @ (places.col, places.row)
+        located = gpd.GeoDataFrame(places, geometry=gpd.points_from_xy(east, north), crs=crs)
+        lonlat = located.to_crs("EPSG:4326")
+
+        # Hobbiton is pinned to Oxford
+        self.assertAlmostEqual(lonlat.geometry["Hobbiton"].x, georef.OXFORD[0], places=4)
+        self.assertAlmostEqual(lonlat.geometry["Hobbiton"].y, georef.OXFORD[1], places=4)
+        # Minas Tirith is 600 miles south in the map's own coordinates
+        self.assertAlmostEqual(located.geometry["Minas Tirith"].y, -600 * georef.MILE, delta=1)
+        # ... and within a few degrees of the latitude Tolkien gave
+        check = georef.tolkien_check(lonlat)
+        self.assertTrue((check["miles_off"].abs() < 250).all())
+        # every place gets a UTM zone, and the Shire is in England's
+        utm = georef.utm_coordinates(lonlat)
+        self.assertEqual(utm.loc["Hobbiton", "utm_zone"], "30N")
+        self.assertEqual(georef.nearest_cities(located).loc["The Shire", "country"], "United Kingdom")
+
+
+class Lidar(unittest.TestCase):
+    def test_box_is_the_right_size_and_zone(self):
+        bounds = lidar.box(*lidar.SPACE_NEEDLE, size=400)
+        self.assertTrue(bounds.endswith("/ EPSG:32610"))
+        numbers = [float(n) for n in bounds.split("/")[0].replace("(", "").replace(")", "")
+                   .replace("[", "").replace("]", "").split(",")]
+        self.assertAlmostEqual(numbers[1] - numbers[0], 400, places=1)
+        self.assertAlmostEqual(numbers[3] - numbers[2], 400, places=1)
+
+    def test_sample_file_reads(self):
+        import pdal
+
+        pipeline = pdal.Reader.las(str(lidar.SAMPLE)).pipeline()
+        self.assertGreater(pipeline.execute(), 100_000)
+
+
+if __name__ == "__main__":
+    unittest.main()

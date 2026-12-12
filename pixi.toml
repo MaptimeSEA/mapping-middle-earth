@@ -1,0 +1,48 @@
+# The workshop environment, installed by ./setup.sh (macOS, Linux) or setup.bat (Windows).
+#
+# pixi downloads ready-built packages from conda-forge, the community-run
+# package repository. That includes the non-Python programs the workshop
+# needs (Tesseract, GDAL, PROJ, PDAL), which is what makes setup one step.
+#
+# Keep this list in step with environment.yml.
+
+[workspace]
+name = "mapping-middle-earth"
+description = "Maptime Seattle workshop: OCR, georeferencing and lidar with open source Python"
+channels = ["conda-forge"]
+platforms = ["osx-arm64", "osx-64", "linux-64", "win-64"]
+
+[dependencies]
+python = "3.12.*"
+
+# --- OCR ---
+ocrmypdf = ">=17,<18"       # brings Tesseract and its English language data
+"pdfminer.six" = "*"
+rapidfuzz = ">=3"
+
+# --- Georeferencing ---
+pyproj = ">=3.7"            # PROJ
+rasterio = ">=1.4"          # GDAL
+geopandas = ">=1.0"
+
+# --- Lidar ---
+python-pdal = ">=3.4"       # PDAL
+
+# --- Visualisation ---
+pydeck = ">=0.9"            # deck.gl
+matplotlib-base = ">=3.9"
+pillow = "*"
+
+# --- Notebook ---
+jupyterlab = ">=4"
+ipykernel = "*"
+
+[tasks]
+# pixi run check      is everything installed?
+check = "python -m middle_earth"
+# pixi run lab        open the workshop notebook
+lab = "jupyter lab workshop.ipynb"
+# pixi run test       quick tests of the helper library
+test = "python -m unittest discover -s tests -v"
+# pixi run run-all    run the whole notebook start to finish (presenter's pre-flight check)
+run-all = "jupyter nbconvert --to notebook --execute workshop.ipynb --output-dir output --output workshop-executed.ipynb"

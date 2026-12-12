@@ -1,0 +1,20 @@
+# Environments (created by setup scripts; never commit)
+.pixi/
+.pixi-home/
+.conda-env/
+
+# Everything the notebook generates
+output/*
+!output/.gitkeep
+
+# Python / Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.pytest_cache/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
