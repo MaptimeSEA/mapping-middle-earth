@@ -46,3 +46,5 @@ lab = "jupyter lab workshop.ipynb"
 test = "python -m unittest discover -s tests -v"
 # pixi run run-all    run the whole notebook start to finish (presenter's pre-flight check)
 run-all = "jupyter nbconvert --to notebook --execute workshop.ipynb --output-dir output --output workshop-executed.ipynb"
+# pixi run exercises  run the notebook again with the "Your turn" edits made (presenter's check)
+exercises = "python scripts/try_exercises.py"
