@@ -71,6 +71,7 @@ jupyter lab workshop.ipynb
 | `setup.sh`, `setup.bat`, `start.sh`, `start.bat` | Setup and launch scripts |
 | `pixi.toml`, `environment.yml` | The list of software to install |
 | `scripts/build_data.py` | How the files in `data/` were made |
+| `scripts/try_exercises.py` | A check that the notebook's "Your turn" exercises still work |
 | `tests/` | Quick tests of the helper library |
 | `LICENSE` | The BSD 3-Clause licence that covers the code and the notebook |
 
@@ -129,6 +130,8 @@ The code and the notebook are under the [BSD 3-Clause licence](LICENSE). The fil
 - Run `./setup.sh` (or `setup.bat`) yourself before sharing the repository, on each kind of computer you can get hold of. See the note about `pixi.lock` below.
 - `.pixi-home/bin/pixi run run-all` runs the whole notebook start to finish and saves the result as `output/workshop-executed.ipynb`. It takes about a minute and makes a good pre-flight check.
 - `.pixi-home/bin/pixi run test` runs the helper library's tests.
+- `.pixi-home/bin/pixi run exercises` runs the notebook three more times with the "Your turn" edits made, to check that the exercises still work. If you reword a code cell that an exercise edits, update the list at the top of `scripts/try_exercises.py` to match.
+- GitHub does all of the above for you, from a clean machine, on Linux, macOS (Apple silicon and Intel) and Windows (Intel/AMD and ARM). It runs on every pull request, on every change to `main` and once a week: see the [Actions tab](https://github.com/MaptimeSEA/mapping-middle-earth/actions). Each run keeps the finished notebook from every machine as a web page, which you can download from the run's summary page. The recipe is `.github/workflows/ci.yml`.
 - The first time `setup.sh` runs it creates `pixi.lock`, which records the exact version of every package. Commit that file. Attendees then get precisely the versions you tested with.
 - The notebook is saved without outputs on purpose. Run with outputs it grows to about 25 MB, mostly the two globes and the point cloud. If you run it and save, clear the outputs again before committing: `.pixi-home/bin/pixi run jupyter nbconvert --clear-output --inplace workshop.ipynb`
 - Part 3 fetches about 390,000 points from a public USGS bucket in about two seconds. If the venue wifi is bad, the commented-out line in that cell switches to the copy in `data/`.

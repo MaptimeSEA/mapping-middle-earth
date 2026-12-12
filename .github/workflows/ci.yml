@@ -1,0 +1,102 @@
+# Does the workshop still set up and run from scratch, on every kind of computer?
+#
+# Each job starts from a clean machine and does what an attendee does: runs the
+# setup script, then runs the whole notebook. Nothing is cached on purpose, so
+# every run is a real first-time setup.
+#
+# It runs on every pull request and every change to main, once a week (so that
+# a broken download link is noticed before the workshop, not during it), and on
+# demand from the Actions tab ("Run workflow").
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 15 * * 1"   # Mondays, 7 or 8 in the morning in Seattle
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  workshop:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false   # one computer failing should not hide how the others did
+      matrix:
+        include:
+          - { id: linux,         name: "Linux",                 os: ubuntu-latest }    # also what Codespaces runs
+          - { id: macos-arm,     name: "macOS (Apple silicon)", os: macos-latest }
+          - { id: macos-intel,   name: "macOS (Intel)",         os: macos-15-intel }
+          - { id: windows,       name: "Windows",               os: windows-latest }
+          - { id: windows-arm,   name: "Windows (ARM)",         os: windows-11-arm }   # Snapdragon laptops
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # ---- Set up, exactly as the README tells attendees to ----------------
+      - name: Set up (./setup.sh)
+        if: runner.os != 'Windows'
+        run: ./setup.sh
+
+      # setup.bat ends with "pause" so that a double-clicked window stays open.
+      # "< NUL" answers that key press. setup.bat does not report failure to
+      # whatever ran it, so the next step is what catches a broken setup.
+      - name: Set up (setup.bat)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: call setup.bat < NUL
+
+      - name: Check the setup
+        run: .pixi-home/bin/pixi run check
+
+      # setup installs from pixi.lock without checking it against pixi.toml.
+      # If the two disagree, start.sh would try to re-solve the environment on
+      # the venue wifi. Fail here instead.
+      - name: pixi.lock matches pixi.toml
+        run: .pixi-home/bin/pixi install --locked
+
+      # ---- Run the workshop -------------------------------------------------
+      - name: Test the helper library
+        run: .pixi-home/bin/pixi run test
+
+      - name: Run the whole notebook
+        run: .pixi-home/bin/pixi run run-all
+
+      - name: Run the notebook again with the "Your turn" exercises
+        run: .pixi-home/bin/pixi run exercises
+
+      # ---- Keep the result ---------------------------------------------------
+      # The finished notebook as a web page, to download from the run's summary
+      # page and open in a browser. Handy for comparing OCR between computers.
+      - name: Save the finished notebook as a web page
+        run: .pixi-home/bin/pixi run jupyter nbconvert --to html output/workshop-executed.ipynb
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: finished-notebook-${{ matrix.id }}
+          path: output/workshop-executed.html
+          retention-days: 14
+
+      # Everything the workshop creates belongs in output/ or the two .pixi
+      # folders. Anything else changing (pixi.lock above all) is a bug.
+      - name: Nothing outside output/ was changed
+        run: |
+          changes="$(git status --porcelain)"
+          if [ -n "$changes" ]; then
+            echo "Setting up and running the workshop changed these files:"
+            echo "$changes"
+            exit 1
+          fi
