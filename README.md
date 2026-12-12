@@ -72,6 +72,7 @@ jupyter lab workshop.ipynb
 | `pixi.toml`, `environment.yml` | The list of software to install |
 | `scripts/build_data.py` | How the files in `data/` were made |
 | `tests/` | Quick tests of the helper library |
+| `LICENSE` | The BSD 3-Clause licence that covers the code and the notebook |
 
 ## Standing on the shoulders of open source
 
@@ -110,11 +111,24 @@ The notebook works on any image of Middle-earth. Put your image in `data/`, poin
 
 The well-known published maps of Middle-earth are under copyright. That is why this repository ships a freely licensed sketch map instead.
 
+## About Maptime Seattle
+
+[Maptime Seattle](https://maptimeseattle.org) is the Seattle branch of the international Maptime community. We learn and explore mapping technologies together, our meetings are free, and we try to assume no prior knowledge.
+
+- **Code of conduct.** The Maptime Seattle [code of conduct](https://maptimeseattle.org/conduct/) applies to everyone who takes part in this workshop. Please read it before you come.
+- **Events.** Dates, venues and sign-up for every meeting are on [Meetup](https://www.meetup.com/maptimesea/).
+- **Questions.** Email `maptimesea@gmail.com`, or open an issue on this repository.
+- **Instructor.** This workshop was written and is presented by [Lucas Bradley](https://github.com/solomonsealed).
+
+## Licence
+
+The code and the notebook are under the [BSD 3-Clause licence](LICENSE). The files in `data/` keep their own licences, listed in [`data/README.md`](data/README.md). In particular the map, `data/middle-earth.png`, is CC BY-SA 4.0.
+
 ## Notes for the presenter
 
 - Run `./setup.sh` (or `setup.bat`) yourself before sharing the repository, on each kind of computer you can get hold of. See the note about `pixi.lock` below.
 - `.pixi-home/bin/pixi run run-all` runs the whole notebook start to finish and saves the result as `output/workshop-executed.ipynb`. It takes about a minute and makes a good pre-flight check.
 - `.pixi-home/bin/pixi run test` runs the helper library's tests.
 - The first time `setup.sh` runs it creates `pixi.lock`, which records the exact version of every package. Commit that file. Attendees then get precisely the versions you tested with.
-- The notebook is saved without outputs on purpose. Run with outputs it grows to about 25 MB, mostly the two globes and the point cloud.
+- The notebook is saved without outputs on purpose. Run with outputs it grows to about 25 MB, mostly the two globes and the point cloud. If you run it and save, clear the outputs again before committing: `.pixi-home/bin/pixi run jupyter nbconvert --clear-output --inplace workshop.ipynb`
 - Part 3 fetches about 390,000 points from a public USGS bucket in about two seconds. If the venue wifi is bad, the commented-out line in that cell switches to the copy in `data/`.
