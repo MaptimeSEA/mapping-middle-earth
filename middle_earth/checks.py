@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import importlib
+import importlib.metadata
 import shutil
 import subprocess
 import sys
@@ -69,8 +70,6 @@ def _version(key: str) -> str | None:
         # conda-forge installs pdfminer.six under two names, and one of them
         # says it is version 0.0.0. Which of the two Python reads first differs
         # from one computer to the next, so read both and ignore the placeholder.
-        import importlib.metadata
-
         importlib.import_module(key)  # an error here means it is missing
         versions = {found.version for found in importlib.metadata.distributions(name="pdfminer.six")}
         return max(versions - {"0.0.0"}, default="installed")

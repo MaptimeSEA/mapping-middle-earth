@@ -179,6 +179,20 @@ class Georeferencing(unittest.TestCase):
 
 
 class Checks(unittest.TestCase):
+    def test_the_setup_check_passes_here(self):
+        """The check that setup ends with, run on the environment these tests run in."""
+        import contextlib
+        import io
+
+        from middle_earth import checks
+
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            passed = checks.check()
+        self.assertTrue(passed, printed.getvalue())
+        self.assertNotIn("MISSING", printed.getvalue())
+        self.assertIn("All set", printed.getvalue())
+
     def test_pdfminer_reports_its_real_version(self):
         """The environment holds two records of pdfminer.six, and one says 0.0.0.
 
