@@ -10,6 +10,8 @@ We take a picture of a map of Middle-earth and turn it into real geographic data
 
 Everything happens in one Jupyter notebook: [`workshop.ipynb`](workshop.ipynb).
 
+**Want to see how it turns out?** Read the [finished notebook](https://maptimeseattle.org/mapping-middle-earth/), with every map and globe already drawn.
+
 ## Set up (please do this before the workshop)
 
 Setup downloads about 500 MB, so do it at home rather than on the venue wifi. It takes one step and about five minutes.
@@ -59,6 +61,7 @@ jupyter lab workshop.ipynb
 | The globe or the 3D view is a blank box | Run the cell again. These views need no internet, but they do need your browser's 3D graphics (WebGL). If the box stays blank, open the notebook in a different browser |
 | No internet during Part 3 | The lidar cell has a line to un-comment that uses a copy shipped in `data/` |
 | OCR found different places from the presenter | Normal. Un-comment `places = ocr.load_reference_places()` at the end of Part 1 |
+| Nothing works and the workshop has started | Follow along in the [finished notebook](https://maptimeseattle.org/mapping-middle-earth/) while someone helps with your setup |
 
 ## What is in this folder
 
@@ -72,6 +75,7 @@ jupyter lab workshop.ipynb
 | `pixi.toml`, `environment.yml` | The list of software to install |
 | `scripts/build_data.py` | How the files in `data/` were made |
 | `scripts/try_exercises.py` | A check that the notebook's "Your turn" exercises still work |
+| `scripts/build_site.py` | Turns the finished notebook into the web page linked above |
 | `tests/` | Quick tests of the helper library |
 | `LICENSE` | The BSD 3-Clause licence that covers the code and the notebook |
 
@@ -132,6 +136,7 @@ The code and the notebook are under the [BSD 3-Clause licence](LICENSE). The fil
 - `.pixi-home/bin/pixi run test` runs the helper library's tests.
 - `.pixi-home/bin/pixi run exercises` runs the notebook three more times with the "Your turn" edits made, to check that the exercises still work. If you reword a code cell that an exercise edits, update the list at the top of `scripts/try_exercises.py` to match.
 - GitHub does all of the above for you, from a clean machine, on Linux, macOS (Apple silicon and Intel) and Windows (Intel/AMD and ARM). It runs on every pull request, on every change to `main` and once a week: see the [Actions tab](https://github.com/MaptimeSEA/mapping-middle-earth/actions). Each run keeps the finished notebook from every machine as a web page, which you can download from the run's summary page. The recipe is `.github/workflows/ci.yml`.
+- When a run on `main` passes on every machine, GitHub publishes the Linux copy of the finished notebook at <https://maptimeseattle.org/mapping-middle-earth/>. Every change to `main` and every weekly run refreshes it, and it always comes from a version that works everywhere. `.pixi-home/bin/pixi run site` makes the same page on your computer as `output/site/index.html`; run `run-all` first.
 - The first time `setup.sh` runs it creates `pixi.lock`, which records the exact version of every package. Commit that file. Attendees then get precisely the versions you tested with.
 - The notebook is saved without outputs on purpose. Run with outputs it grows to about 28 MB, mostly the two globes and the point cloud. If you run it and save, clear the outputs again before committing: `.pixi-home/bin/pixi run jupyter nbconvert --clear-output --inplace workshop.ipynb`
 - Part 3 fetches about 390,000 points from a public USGS bucket in about two seconds. If the venue wifi is bad, the commented-out line in that cell switches to the copy in `data/`.
