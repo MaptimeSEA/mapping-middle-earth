@@ -77,6 +77,7 @@ fi
 echo
 echo "[2/3] Installing the workshop environment."
 echo "      This downloads about 500 MB the first time, so give it a few minutes."
+echo "      It needs about 3 GB of free disk space."
 echo
 if [ -f pixi.lock ]; then
   "$PIXI" install --frozen      # exactly the versions the workshop was tested with

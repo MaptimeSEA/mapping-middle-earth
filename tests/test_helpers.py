@@ -76,6 +76,22 @@ class Data(unittest.TestCase):
             self.assertIn(name, places.index)
         self.assertGreater(places.loc["Minas Tirith", "row"], places.loc["Hobbiton", "row"])  # further south
 
+    def test_checkpoint_passes_when_the_places_are_there(self):
+        places = ocr.load_reference_places()
+        rows = ocr.checkpoint(places, "Hobbiton", "Minas Tirith")
+        self.assertEqual(list(rows.index), ["Hobbiton", "Minas Tirith"])
+
+    def test_checkpoint_says_what_to_do_when_a_place_is_missing(self):
+        places = ocr.load_reference_places().drop(index="Minas Tirith")
+        with self.assertRaises(ocr.MissingPlaces) as caught:
+            ocr.checkpoint(places, "Hobbiton", "Minas Tirith")
+        message = str(caught.exception)
+        self.assertIn("Minas Tirith", message)
+        self.assertNotIn("Hobbiton", message)       # only the missing place is named
+        self.assertIn("Remove the #", message)      # ... along with the fix
+        # Jupyter shows what this returns in place of a traceback: the message and nothing else
+        self.assertEqual(caught.exception._render_traceback_(), [message])
+
     def test_shipped_files_exist(self):
         for filename in ("middle-earth.png", "countries.geojson", "cities.csv", "seattle-center.laz"):
             self.assertTrue((DATA / filename).exists(), filename)
@@ -120,7 +136,11 @@ class Georeferencing(unittest.TestCase):
         # every place gets a UTM zone, and the Shire is in England's
         utm = georef.utm_coordinates(lonlat)
         self.assertEqual(utm.loc["Hobbiton", "utm_zone"], "30N")
-        self.assertEqual(georef.nearest_cities(located).loc["The Shire", "country"], "United Kingdom")
+        cities = georef.nearest_cities(located)
+        self.assertEqual(cities.loc["The Shire", "country"], "United Kingdom")
+        # Hobbiton is at Oxford, so the table should say so, and not name a city 50 miles off
+        self.assertEqual(cities.loc["Hobbiton", "nearest city"], "Oxford")
+        self.assertEqual(cities.loc["Hobbiton", "miles away"], 0)
 
     def test_what_the_notebook_says_about_the_projection(self):
         """Section 2.4 says how much of each miss in the Tolkien check the projection causes.

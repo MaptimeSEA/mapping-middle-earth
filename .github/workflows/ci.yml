@@ -55,15 +55,31 @@ jobs:
         run: ./setup.sh
 
       # setup.bat ends with "pause" so that a double-clicked window stays open.
-      # "< NUL" answers that key press. setup.bat does not report failure to
-      # whatever ran it, so the next step is what catches a broken setup.
+      # "< NUL" answers that key press.
       - name: Set up (setup.bat)
         if: runner.os == 'Windows'
         shell: cmd
         run: call setup.bat < NUL
 
+      # The step above can only catch a broken setup if setup.bat reports
+      # failure to whatever ran it. Run a copy that cannot work, because
+      # setup.ps1 is not beside it, and expect it to say so.
+      - name: A setup that fails says so (setup.bat)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          mkdir "%RUNNER_TEMP%\no-setup"
+          copy setup.bat "%RUNNER_TEMP%\no-setup" > NUL
+          call "%RUNNER_TEMP%\no-setup\setup.bat" < NUL
+          if "%ERRORLEVEL%"=="0" (echo setup.bat reported success, but it cannot have worked. & exit /b 1) else (echo setup.bat reported failure, as it should. & exit /b 0)
+
       - name: Check the setup
         run: .pixi-home/bin/pixi run check
+
+      # The README and the setup scripts say setup needs about 3 GB of free
+      # disk space. This prints what it really used, to check that figure against.
+      - name: How much disk space setup used
+        run: du -shc .pixi .pixi-home
 
       # setup installs from pixi.lock without checking it against pixi.toml.
       # If the two disagree, start.sh would try to re-solve the environment on

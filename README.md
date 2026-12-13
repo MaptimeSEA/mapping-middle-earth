@@ -14,7 +14,7 @@ Everything happens in one Jupyter notebook: [`workshop.ipynb`](workshop.ipynb).
 
 ## Set up (please do this before the workshop)
 
-Setup downloads about 500 MB, so do it at home rather than on the venue wifi. It takes one step and about five minutes.
+Setup downloads about 500 MB (600 MB on Windows) and needs about 3 GB of free disk space, so do it at home rather than on the venue wifi. It takes one step and about five minutes.
 
 **1. Get this folder.** Click the green **Code** button on GitHub and choose **Download ZIP**, then unzip it. (Or `git clone` it, if you use git.)
 
@@ -26,7 +26,7 @@ Setup downloads about 500 MB, so do it at home rather than on the venue wifi. It
 | **macOS** | Open Terminal, type `cd ` (with a space), drag this folder onto the Terminal window, press Enter. Then run `./setup.sh` |
 | **Linux** | In a terminal in this folder, run `./setup.sh` |
 
-When it ends with **"All set. Welcome to Middle-earth."** you are done.
+When you see **"Setup finished."** you are done.
 
 **3. Open the workshop.** Double-click **`start.bat`** (Windows) or run **`./start.sh`** (macOS, Linux). The notebook opens in your browser.
 
@@ -57,6 +57,7 @@ jupyter lab workshop.ipynb
 | Windows: setup fails with an error about path length | Move the folder somewhere short, such as `C:\middle-earth`, and run `setup.bat` again |
 | Windows: "Windows protected your PC" | Click **More info**, then **Run anyway** |
 | Setup stops part-way (wifi dropped) | Run it again. It picks up where it left off |
+| Setup stops with an error about disk space | It needs about 3 GB free. Make some room, then run it again |
 | The first notebook cell lists something as `MISSING` | Run setup again, then restart the notebook (**Kernel → Restart Kernel**) |
 | The globe or the 3D view is a blank box | Run the cell again. These views need no internet, but they do need your browser's 3D graphics (WebGL). If the box stays blank, open the notebook in a different browser |
 | No internet during Part 3 | The lidar cell has a line to un-comment that uses a copy shipped in `data/` |
