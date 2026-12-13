@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import pandas as pd
 
-from middle_earth import DATA, georef, lidar, ocr
+from middle_earth import DATA, georef, globe, lidar, ocr
 
 
 def word(text, col, row, width=None, height=20, line=0):
@@ -112,6 +112,31 @@ class Georeferencing(unittest.TestCase):
         utm = georef.utm_coordinates(lonlat)
         self.assertEqual(utm.loc["Hobbiton", "utm_zone"], "30N")
         self.assertEqual(georef.nearest_cities(located).loc["The Shire", "country"], "United Kingdom")
+
+
+class Globe(unittest.TestCase):
+    """globe.show must be able to draw with no internet at all."""
+
+    def test_deckgl_came_with_pydeck(self):
+        self.assertTrue(globe.deckgl_file().exists())
+        self.assertRegex(globe.deckgl_version() or "not found", r"^\d+\.\d+\.\d+$")
+
+    def test_page_downloads_nothing(self):
+        import pydeck as pdk
+
+        deck = pdk.Deck([globe.route(georef.OXFORD, lidar.SPACE_NEEDLE)], map_provider=None)
+        page = globe.page(deck)
+        deckgl = globe.deckgl_file().read_text(encoding="utf-8")
+        self.assertIn(deckgl, page)             # deck.gl is written into the page ...
+        rest = page.replace(deckgl, "")
+        self.assertIn("PathLayer", rest)        # ... and so is the drawing ...
+        self.assertNotIn("http", rest)          # ... and nothing is fetched from anywhere else
+
+    def test_data_cannot_end_the_page_early(self):
+        import pydeck as pdk
+
+        deck = pdk.Deck([pdk.Layer("TextLayer", data=[{"text": "</script>"}])], map_provider=None)
+        self.assertEqual(globe.page(deck).count("</script>"), 2)    # only the page's own two
 
 
 class Lidar(unittest.TestCase):
