@@ -106,6 +106,7 @@ The data is open too: the map is by Ian Alexander (CC BY-SA 4.0, Wikimedia Commo
 - **Anchor.** Tolkien wrote (Letter 294) that Hobbiton is meant to be at about the latitude of Oxford. Hobbiton is pinned to the centre of Oxford.
 - **Scale.** The same letter says Minas Tirith is 600 miles south. That sets how many metres one pixel covers.
 - **Projection.** Azimuthal equidistant, centred on Hobbiton. Distance and direction from Bag End are exact, and the projection covers the whole world, so every place on Earth has Middle-earth coordinates.
+- **What that costs.** A level line on the map is not quite a line of latitude, so places far to the east of Hobbiton land a little south of where the map suggests: Rivendell by 30 miles. The notebook measures this against Tolkien's own notes, and one of the exercises makes the opposite trade.
 - **UTM.** The georeferenced map is then cut along UTM zone boundaries and warped into each zone's standard coordinate system (`EPSG:32628` to `EPSG:32636`).
 
 All of these are single lines in the notebook, and changing them is one of the exercises.

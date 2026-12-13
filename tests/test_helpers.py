@@ -81,24 +81,33 @@ class Data(unittest.TestCase):
             self.assertTrue((DATA / filename).exists(), filename)
 
 
+def land(projection):
+    """Repeat the notebook's Part 2 on the saved OCR results, with a projection centred on Oxford.
+
+    ``projection`` is one of pyproj's conversion classes, as in section 2.2.
+    Returns the places twice: in Middle-earth metres, and in longitude/latitude.
+    """
+    import geopandas as gpd
+    from pyproj.crs import ProjectedCRS
+    from rasterio.transform import from_origin
+
+    places = ocr.load_reference_places()
+    hobbiton, minas_tirith = places.loc["Hobbiton"], places.loc["Minas Tirith"]
+    metres_per_pixel = 600 * georef.MILE / (minas_tirith.row - hobbiton.row)
+    crs = ProjectedCRS(name="Middle-earth", conversion=projection)
+    transform = from_origin(-hobbiton.col * metres_per_pixel, hobbiton.row * metres_per_pixel,
+                            metres_per_pixel, metres_per_pixel)
+    east, north = transform @ (places.col, places.row)
+    located = gpd.GeoDataFrame(places, geometry=gpd.points_from_xy(east, north), crs=crs)
+    return located, located.to_crs("EPSG:4326")
+
+
 class Georeferencing(unittest.TestCase):
     def test_reference_places_land_where_the_notebook_says(self):
-        """Repeat the notebook's Part 2 on the saved OCR results."""
-        import geopandas as gpd
-        import pyproj
-        from rasterio.transform import from_origin
+        from pyproj.crs.coordinate_operation import AzimuthalEquidistantConversion
 
-        places = ocr.load_reference_places()
-        hobbiton, minas_tirith = places.loc["Hobbiton"], places.loc["Minas Tirith"]
-        metres_per_pixel = 600 * georef.MILE / (minas_tirith.row - hobbiton.row)
-        crs = pyproj.CRS.from_proj4(
-            f"+proj=aeqd +lon_0={georef.OXFORD[0]} +lat_0={georef.OXFORD[1]} +datum=WGS84 +units=m"
-        )
-        transform = from_origin(-hobbiton.col * metres_per_pixel, hobbiton.row * metres_per_pixel,
-                                metres_per_pixel, metres_per_pixel)
-        east, north = transform @ (places.col, places.row)
-        located = gpd.GeoDataFrame(places, geometry=gpd.points_from_xy(east, north), crs=crs)
-        lonlat = located.to_crs("EPSG:4326")
+        located, lonlat = land(AzimuthalEquidistantConversion(
+            longitude_natural_origin=georef.OXFORD[0], latitude_natural_origin=georef.OXFORD[1]))
 
         # Hobbiton is pinned to Oxford
         self.assertAlmostEqual(lonlat.geometry["Hobbiton"].x, georef.OXFORD[0], places=4)
@@ -112,6 +121,41 @@ class Georeferencing(unittest.TestCase):
         utm = georef.utm_coordinates(lonlat)
         self.assertEqual(utm.loc["Hobbiton", "utm_zone"], "30N")
         self.assertEqual(georef.nearest_cities(located).loc["The Shire", "country"], "United Kingdom")
+
+    def test_what_the_notebook_says_about_the_projection(self):
+        """Section 2.4 says how much of each miss in the Tolkien check the projection causes.
+
+        Those figures are written out in the notebook's text, so check the sums behind them.
+        """
+        import pyproj
+        from pyproj.crs.coordinate_operation import AzimuthalEquidistantConversion, EquidistantCylindricalConversion
+
+        lon, lat = georef.OXFORD
+        ours = georef.tolkien_check(land(AzimuthalEquidistantConversion(
+            longitude_natural_origin=lon, latitude_natural_origin=lat))[1])
+        # The exercise's projection: a level line on the map is a line of latitude.
+        level = georef.tolkien_check(land(EquidistantCylindricalConversion(
+            longitude_natural_origin=lon, latitude_natural_origin=lat, latitude_first_parallel=lat))[1])
+
+        def miss(table, place, reference):
+            row = table[(table.index == place) & (table["Tolkien says"] == f"latitude of {reference}")]
+            return row["miles_off"].item()
+
+        def sag(place, reference):
+            return miss(ours, place, reference) - miss(level, place, reference)
+
+        # "That sag is all of Rivendell's 30 miles ..."
+        self.assertEqual(miss(ours, "Rivendell", "Oxford"), -30)
+        self.assertAlmostEqual(sag("Rivendell", "Oxford"), -30, delta=5)
+        # "... and about 70 of Minas Tirith's 120."
+        self.assertEqual(miss(ours, "Minas Tirith", "Florence"), -120)
+        self.assertAlmostEqual(sag("Minas Tirith", "Florence"), -70, delta=5)
+        # "600 miles south of Oxford is in fact about 50 miles south of Florence."
+        south = pyproj.Geod(ellps="WGS84").fwd(lon, lat, 180, 600 * georef.MILE)[1]
+        self.assertAlmostEqual((43.769 - south) * 111_195 / georef.MILE, 50, delta=5)
+        # "Umbar's -4 is luck: the sag there is about 35 miles, and the other errors happen to cancel it."
+        self.assertEqual(miss(ours, "Umbar", "Cyprus"), -4)
+        self.assertAlmostEqual(sag("Umbar", "Cyprus"), -35, delta=5)
 
 
 class Globe(unittest.TestCase):
