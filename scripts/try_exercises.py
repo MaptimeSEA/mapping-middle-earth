@@ -31,11 +31,12 @@ NOTEBOOK = ROOT / "workshop.ipynb"
 # One entry per run: a name, and the edits to make before running.
 # Each edit is (text to find in a code cell, what to type in its place).
 RUNS = {
-    "catch-up file, equal-area projection, bigger lidar box": [
+    "catch-up file, the other projection, bigger lidar box": [
         # Part 1 checkpoint: load the saved places instead of your own OCR results
         ("# places = ocr.load_reference_places()", "places = ocr.load_reference_places()"),
-        # 2.6: a different projection
-        ("AzimuthalEquidistantConversion", "LambertAzimuthalEqualAreaConversion"),
+        # 2.6: a projection in which level lines on the map are lines of latitude
+        ("AzimuthalEquidistantConversion", "EquidistantCylindricalConversion"),
+        ("latitude_natural_origin=BAG_END[1]", "latitude_natural_origin=BAG_END[1], latitude_first_parallel=BAG_END[1]"),
         # 3.3: a bigger box of lidar, coloured by what the surveyors labelled it
         ("size=400", "size=800"),
         ('color_by="height"', 'color_by="class"'),
