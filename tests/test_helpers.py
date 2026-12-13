@@ -178,6 +178,22 @@ class Georeferencing(unittest.TestCase):
         self.assertAlmostEqual(sag("Umbar", "Cyprus"), -35, delta=5)
 
 
+class Checks(unittest.TestCase):
+    def test_pdfminer_reports_its_real_version(self):
+        """The environment holds two records of pdfminer.six, and one says 0.0.0.
+
+        Which record Python reads first depends on the computer, so the
+        checklist and the credits must not rely on the first one.
+        """
+        import importlib.metadata
+
+        from middle_earth import checks
+
+        recorded = {found.version for found in importlib.metadata.distributions(name="pdfminer.six")}
+        self.assertTrue(recorded - {"0.0.0"}, recorded)          # there is a real version to find
+        self.assertIn(checks._version("pdfminer"), recorded - {"0.0.0"})
+
+
 class Globe(unittest.TestCase):
     """globe.show must be able to draw with no internet at all."""
 
