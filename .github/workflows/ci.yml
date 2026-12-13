@@ -7,6 +7,9 @@
 # It runs on every pull request and every change to main, once a week (so that
 # a broken download link is noticed before the workshop, not during it), and on
 # demand from the Actions tab ("Run workflow").
+#
+# When a run on main passes on every computer, the finished notebook is put on
+# the web at https://maptimeseattle.org/mapping-middle-earth/
 
 name: CI
 
@@ -79,15 +82,17 @@ jobs:
         run: .pixi-home/bin/pixi run exercises
 
       # ---- Keep the result ---------------------------------------------------
-      # The finished notebook as a web page, to download from the run's summary
-      # page and open in a browser. Handy for comparing OCR between computers.
-      - name: Save the finished notebook as a web page
-        run: .pixi-home/bin/pixi run jupyter nbconvert --to html output/workshop-executed.ipynb
+      # The finished notebook as a web page. Every computer's copy can be
+      # downloaded from the run's summary page and opened in a browser, which is
+      # handy for comparing OCR between computers. The "publish" job below puts
+      # the Linux copy on the web.
+      - name: Make the finished notebook into a web page
+        run: .pixi-home/bin/pixi run site
 
       - uses: actions/upload-artifact@v7
         with:
           name: finished-notebook-${{ matrix.id }}
-          path: output/workshop-executed.html
+          path: output/site/
           retention-days: 14
 
       # Everything the workshop creates belongs in output/ or the two .pixi
@@ -100,3 +105,33 @@ jobs:
             echo "$changes"
             exit 1
           fi
+
+  # Put the finished notebook on the web with GitHub Pages:
+  #   https://maptimeseattle.org/mapping-middle-earth/
+  #
+  # Only from main, and only when every computer above passed, so the public
+  # copy always comes from a version of the workshop that works everywhere.
+  publish:
+    name: Publish the finished notebook
+    needs: workshop
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write      # to publish to GitHub Pages
+      id-token: write   # lets GitHub Pages check that the page really came from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: finished-notebook-linux
+          path: site
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+      - id: publish
+        uses: actions/deploy-pages@v5
