@@ -32,6 +32,21 @@ else {
     $Url = "https://github.com/prefix-dev/pixi/releases/download/$PixiVersion/pixi-x86_64-pc-windows-msvc.zip"
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $Zip
+
+    # Check the download arrived intact, when pixi's published checksum can be fetched.
+    $Sum = "$Zip.sha256"
+    try { Invoke-WebRequest -UseBasicParsing -Uri "$Url.sha256" -OutFile $Sum } catch { }
+    if (Test-Path -LiteralPath $Sum) {
+        $Expected = ("$(Get-Content -LiteralPath $Sum -Raw)".Trim() -split '\s+')[0]   # "checksum  file name"
+        Remove-Item -LiteralPath $Sum
+        if ($Expected -match '^[0-9a-fA-F]{64}$') {
+            $Actual = (Get-FileHash -LiteralPath $Zip -Algorithm SHA256).Hash
+            if ($Expected -ne $Actual) {   # -ne ignores upper and lower case
+                Remove-Item -LiteralPath $Zip
+                throw "The pixi download looks damaged (checksum mismatch). Please run setup.bat again."
+            }
+        }
+    }
     Expand-Archive -LiteralPath $Zip -DestinationPath $PixiBin -Force
     Remove-Item -LiteralPath $Zip
     if (-not (Test-Path -LiteralPath $Pixi)) {
@@ -43,6 +58,7 @@ else {
 Write-Host ""
 Write-Host "[2/3] Installing the workshop environment."
 Write-Host "      This downloads about 600 MB the first time, so give it a few minutes."
+Write-Host "      It needs about 3 GB of free disk space."
 Write-Host ""
 if (Test-Path -LiteralPath (Join-Path $PSScriptRoot "pixi.lock")) {
     & $Pixi install --frozen      # exactly the versions the workshop was tested with

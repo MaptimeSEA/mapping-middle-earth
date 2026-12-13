@@ -76,15 +76,21 @@ def build_cities():
     """Cities for 'what real place is this near?' (Natural Earth 1:50m, public domain)."""
     import csv
 
+    sys.path.insert(0, str(DATA.parent))
+    from middle_earth import georef
+
     places = json.loads(fetch(NATURAL_EARTH + "ne_50m_populated_places_simple.geojson"))
-    rows = sorted(
-        (
-            (p["properties"]["name"], p["properties"]["adm0name"],
-             round(p["geometry"]["coordinates"][0], 4), round(p["geometry"]["coordinates"][1], 4))
-            for p in places["features"]
-        ),
-        key=lambda r: (r[1], r[0]),
-    )
+    rows = [
+        (p["properties"]["name"], p["properties"]["adm0name"],
+         round(p["geometry"]["coordinates"][0], 4), round(p["geometry"]["coordinates"][1], 4))
+        for p in places["features"]
+    ]
+    # Natural Earth's 1:50m list has no Oxford. The workshop pins Hobbiton to
+    # Oxford, so without it the notebook reports that Hobbiton's nearest city
+    # is London, 52 miles away. This is the one row not from Natural Earth.
+    if not any(row[:2] == ("Oxford", "United Kingdom") for row in rows):
+        rows.append(("Oxford", "United Kingdom", *georef.OXFORD))
+    rows.sort(key=lambda r: (r[1], r[0]))
     out = DATA / "cities.csv"
     with out.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)

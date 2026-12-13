@@ -4,6 +4,7 @@ The notebook calls OCRmyPDF itself. These helpers do the plumbing around it:
 
 * ``read_words``   reads the text layer back out of the PDF  (pdfminer.six)
 * ``match_places`` cleans up OCR typos against a list of names (RapidFuzz)
+* ``checkpoint``   checks that the places the next part needs were found
 * ``show``         draws what was found on top of the map      (Matplotlib)
 """
 
@@ -251,6 +252,34 @@ def load_reference_places() -> pd.DataFrame:
     carry on. OCR results can differ slightly between computers.
     """
     return pd.read_csv(DATA / "reference-places.csv", index_col="name")
+
+
+class MissingPlaces(KeyError):
+    """A place the next part needs is not in the table."""
+
+    def __str__(self) -> str:
+        return self.args[0]  # KeyError would put the message in quotation marks
+
+    def _render_traceback_(self) -> list[str]:
+        # Jupyter asks an error how to show itself. Show the message alone:
+        # the usual page of traceback would bury the one line that helps.
+        return [str(self)]
+
+
+def checkpoint(places: pd.DataFrame, *needed: str) -> pd.DataFrame:
+    """The rows for the ``needed`` places, or a plain message about what to do if one is missing.
+
+    OCR results can differ slightly between computers. Part 2 cannot start
+    without its two anchor places, so this stops the notebook here, where the
+    fix is one line away, and not later with an error that explains nothing.
+    """
+    missing = [name for name in needed if name not in places.index]
+    if missing:
+        raise MissingPlaces(
+            f"OCR did not find {' or '.join(missing)} on your computer. That happens, and it is easy to fix.\n"
+            "Remove the # from the first line of this cell to load the saved copy, then run the cell again."
+        )
+    return places.loc[list(needed)]
 
 
 # --------------------------------------------------------------------------
