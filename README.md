@@ -56,7 +56,7 @@ jupyter lab workshop.ipynb
 | Windows: "Windows protected your PC" | Click **More info**, then **Run anyway** |
 | Setup stops part-way (wifi dropped) | Run it again. It picks up where it left off |
 | The first notebook cell lists something as `MISSING` | Run setup again, then restart the notebook (**Kernel → Restart Kernel**) |
-| The globe or the 3D view is a blank box | These are drawn by your browser and need an internet connection the first time. Check the wifi, then re-run the cell |
+| The globe or the 3D view is a blank box | Run the cell again. These views need no internet, but they do need your browser's 3D graphics (WebGL). If the box stays blank, open the notebook in a different browser |
 | No internet during Part 3 | The lidar cell has a line to un-comment that uses a copy shipped in `data/` |
 | OCR found different places from the presenter | Normal. Un-comment `places = ocr.load_reference_places()` at the end of Part 1 |
 
@@ -133,5 +133,6 @@ The code and the notebook are under the [BSD 3-Clause licence](LICENSE). The fil
 - `.pixi-home/bin/pixi run exercises` runs the notebook three more times with the "Your turn" edits made, to check that the exercises still work. If you reword a code cell that an exercise edits, update the list at the top of `scripts/try_exercises.py` to match.
 - GitHub does all of the above for you, from a clean machine, on Linux, macOS (Apple silicon and Intel) and Windows (Intel/AMD and ARM). It runs on every pull request, on every change to `main` and once a week: see the [Actions tab](https://github.com/MaptimeSEA/mapping-middle-earth/actions). Each run keeps the finished notebook from every machine as a web page, which you can download from the run's summary page. The recipe is `.github/workflows/ci.yml`.
 - The first time `setup.sh` runs it creates `pixi.lock`, which records the exact version of every package. Commit that file. Attendees then get precisely the versions you tested with.
-- The notebook is saved without outputs on purpose. Run with outputs it grows to about 25 MB, mostly the two globes and the point cloud. If you run it and save, clear the outputs again before committing: `.pixi-home/bin/pixi run jupyter nbconvert --clear-output --inplace workshop.ipynb`
+- The notebook is saved without outputs on purpose. Run with outputs it grows to about 28 MB, mostly the two globes and the point cloud. If you run it and save, clear the outputs again before committing: `.pixi-home/bin/pixi run jupyter nbconvert --clear-output --inplace workshop.ipynb`
 - Part 3 fetches about 390,000 points from a public USGS bucket in about two seconds. If the venue wifi is bad, the commented-out line in that cell switches to the copy in `data/`.
+- That download is the only thing in the notebook that uses the internet. The globes and the 3D point cloud do not: `globe.show` draws them with the copy of deck.gl that is inside the pydeck package, so `pixi.lock` pins it like everything else. Plain pydeck would have each browser download deck.gl, and whatever version is newest that day, every time a globe is drawn.

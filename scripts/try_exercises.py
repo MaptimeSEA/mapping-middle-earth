@@ -112,7 +112,7 @@ def main(words: list[str]) -> int:
     if failed:
         print(f"{len(failed)} of {len(names)} runs failed: {'; '.join(failed)}")
         return 1
-    print(f"All {len(names)} runs finished without an error.")
+    print("The run finished without an error." if len(names) == 1 else f"All {len(names)} runs finished without an error.")
     return 0
 
 

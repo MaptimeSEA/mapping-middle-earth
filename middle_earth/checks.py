@@ -30,7 +30,7 @@ PROJECTS = [
     ("Shapely", "shapely", "Geometry: points, boxes, intersections", "BSD-3-Clause", "https://shapely.readthedocs.io"),
     ("PDAL", "pdal-library", "Reads and processes lidar point clouds", "BSD-3-Clause", "https://pdal.io"),
     ("PDAL Python", "pdal", "PDAL pipelines, from Python", "BSD-3-Clause", "https://github.com/PDAL/python"),
-    ("deck.gl", None, "Draws the globe and the 3D point cloud in the browser", "MIT", "https://deck.gl"),
+    ("deck.gl", "deck.gl", "Draws the globe and the 3D point cloud in the browser", "MIT", "https://deck.gl"),
     ("pydeck", "pydeck", "deck.gl, from Python", "Apache-2.0", "https://deckgl.readthedocs.io"),
     ("Matplotlib", "matplotlib", "Plots", "PSF-style", "https://matplotlib.org"),
     ("JupyterLab", "jupyterlab", "This notebook", "BSD-3-Clause", "https://jupyter.org"),
@@ -40,10 +40,15 @@ PROJECTS = [
 DATA_FILES = ["middle-earth.png", "gazetteer.csv", "countries.geojson", "cities.csv", "seattle-center.laz"]
 
 
-def _version(key: str | None) -> str | None:
+def _version(key: str) -> str | None:
     """Installed version of one project, or None if it is missing."""
-    if key is None:
-        return "loaded by pydeck"
+    if key == "deck.gl":
+        # deck.gl is JavaScript. The copy we use is a file inside the pydeck package.
+        from .globe import deckgl_file, deckgl_version
+
+        if not deckgl_file().exists():
+            return None
+        return f"{deckgl_version() or 'installed'} (inside pydeck)"
     if key == "python":
         return sys.version.split()[0]
     if key == "tesseract":
@@ -73,8 +78,6 @@ def check() -> bool:
     problems = []
     print("Checking your setup for Mapping Middle-earth\n")
     for name, key, _, _, _ in PROJECTS:
-        if key is None:
-            continue
         try:
             version = _version(key)
         except Exception as error:  # a missing or broken install

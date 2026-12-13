@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 
 from .georef import utm_zone
-from .globe import inline
+from .globe import inline, show
 from .paths import DATA
 
 # USGS 3D Elevation Program lidar for King County, Washington (flown 2021),
@@ -62,7 +62,8 @@ def view_3d(points, color_by: str = "height", max_points: int = 120_000, point_s
     ``points`` is the array PDAL returns (``pipeline.arrays[0]``), with X and
     Y in metres. ``color_by`` is ``"height"`` or ``"class"`` (ground,
     vegetation, building ...). Large clouds are thinned to ``max_points`` so
-    the browser stays quick. Drawn with pydeck's PointCloudLayer.
+    the browser stays quick. Drawn with pydeck's PointCloudLayer, and put on
+    the screen by ``globe.show``, so it needs no internet.
     """
     import numpy as np
     import pandas as pd
@@ -104,7 +105,7 @@ def view_3d(points, color_by: str = "height", max_points: int = 120_000, point_s
         get_color=["r", "g", "b"],
         point_size=point_size,
     )
-    return pdk.Deck(
+    deck = pdk.Deck(
         layers=[layer],
         views=[pdk.View(type="OrbitView", controller=True)],
         initial_view_state=pdk.ViewState(
@@ -115,3 +116,4 @@ def view_3d(points, color_by: str = "height", max_points: int = 120_000, point_s
         map_provider=None,
         height=560,
     )
+    show(deck)

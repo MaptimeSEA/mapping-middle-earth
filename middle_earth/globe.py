@@ -8,12 +8,21 @@ it. Each function here returns ready-made layers:
 * ``utm_zones``  the 60 UTM zone boundaries
 * ``places``     dots and names for a GeoDataFrame   (GeoPandas)
 * ``route``      the shortest path between two points (pyproj geodesic)
+
+and one function puts the finished Deck on the screen:
+
+* ``show``       draw a Deck in the notebook, with no internet needed
 """
 
 from __future__ import annotations
 
 import base64
+import functools
+import html
 import io
+import json
+import re
+from pathlib import Path
 
 from .georef import UTMZone
 from .ocr import KIND_COLOURS
@@ -183,3 +192,96 @@ def route(start, end, color=(214, 39, 40), name: str = "route"):
         "PathLayer", data=[{"path": path}], id=name, get_path="path",
         get_color=[*color, 230], width_min_pixels=3, get_width=3,
     )
+
+
+# --------------------------------------------------------------------------
+# Drawing a Deck in the notebook, without the internet
+# --------------------------------------------------------------------------
+def deckgl_file() -> Path:
+    """Where deck.gl itself is on this computer.
+
+    deck.gl is JavaScript: it runs in the browser, not in Python. Left to
+    itself, pydeck tells the browser to download deck.gl from the internet
+    every time it draws. The pydeck package also carries a copy, which setup
+    installed along with everything else. That copy is the one ``show`` uses.
+    """
+    import pydeck
+
+    return Path(pydeck.__file__).parent / "nbextension" / "static" / "index.js"
+
+
+@functools.lru_cache(maxsize=1)
+def _deckgl() -> str:
+    return deckgl_file().read_text(encoding="utf-8")
+
+
+def deckgl_version() -> str | None:
+    """The version of deck.gl in that file, or None if it cannot be read off."""
+    found = re.search(r'"(\d+\.\d+\.\d+)",\w+=globalThis\.deck&&globalThis\.deck\.VERSION', _deckgl())
+    return found.group(1) if found else None
+
+
+def page(deck) -> str:
+    """A complete web page that draws a pydeck Deck and downloads nothing.
+
+    pydeck's own page fetches deck.gl, a map library and four style sheets
+    from other people's servers. If the wifi is slow or down, the result is
+    an empty box. This page has deck.gl written into it instead, and leaves
+    out the rest, which only matter when there is a street map underneath.
+    """
+    drawing = deck.to_json().replace("</", "<\\/")  # so nothing in the data can end the <script> early
+    tooltip = json.dumps(getattr(deck, "_tooltip", True))
+    return f"""<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>pydeck</title>
+    <script>{_deckgl()}</script>
+    <style>
+      body {{ margin: 0; padding: 0; overflow: hidden; }}
+      #deck-container {{ width: 100vw; height: 100vh; }}
+      #deck-container canvas {{ z-index: 1; background: none; }}
+    </style>
+  </head>
+  <body>
+    <div id="deck-container"></div>
+    <script>
+      createDeck({{
+        container: document.getElementById("deck-container"),
+        jsonInput: {drawing},
+        tooltip: {tooltip},
+        customLibraries: null,
+        configuration: null,
+      }});
+    </script>
+  </body>
+</html>
+"""
+
+
+class _Frame:
+    """What the notebook is handed to display: a web page inside a frame."""
+
+    def __init__(self, frame: str):
+        self.frame = frame
+
+    def _repr_html_(self) -> str:
+        return self.frame
+
+    def __repr__(self) -> str:
+        return "<an interactive deck.gl view: run this in the notebook to see it>"
+
+
+def show(deck, height: int = 500):
+    """Draw a pydeck Deck in the notebook. Works with no internet.
+
+    The Deck is yours to build with pydeck in the usual way. ``show`` only
+    changes how it reaches the screen: see ``page``. The price is size, as
+    each view adds about 4 MB (deck.gl itself) to the notebook's output.
+    """
+    from IPython.display import display
+
+    display(_Frame(
+        f'<iframe width="100%" height="{int(height)}" frameborder="0" '
+        f'srcdoc="{html.escape(page(deck))}"></iframe>'
+    ))
