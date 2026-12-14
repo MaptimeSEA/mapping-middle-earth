@@ -8,6 +8,8 @@ We take a picture of a map of Middle-earth and turn it into real geographic data
 2. **Georeferencing**: build a coordinate system for Middle-earth (with the Shire in England, as Tolkien intended), cut the map into UTM zones, wrap it around a globe, and work out where Seattle is in Middle-earth.
 3. **Terrain and lidar**: give Middle-earth its mountains, with a height map made from the map's own colours, then fly a pretend lidar survey over Mount Doom.
 
+Each part has a short **investigation**: you try a few settings, check the result against the evidence, choose one, and write down why. That is the part you take home.
+
 Everything happens in one Jupyter notebook: [`workshop.ipynb`](workshop.ipynb).
 
 **Want to see how it turns out?** Read the [finished notebook](https://maptimeseattle.org/mapping-middle-earth/), with every map and globe already drawn.
@@ -69,7 +71,7 @@ jupyter lab workshop.ipynb
 |---|---|
 | `workshop.ipynb` | The workshop. Start here |
 | `middle_earth/` | A small helper library that keeps the notebook short. `ocr.py`, `georef.py`, `globe.py`, `terrain.py` and `lidar.py` match the parts of the workshop |
-| `data/` | The map, a list of place names, country outlines and cities. Sources and licences are in [`data/README.md`](data/README.md) |
+| `data/` | The map, a list of place names, an answer key for the OCR investigation, country outlines and cities. Sources and licences are in [`data/README.md`](data/README.md) |
 | `output/` | Everything the notebook creates. Safe to delete |
 | `setup.sh`, `setup.bat`, `start.sh`, `start.bat` | Setup and launch scripts |
 | `pixi.toml`, `environment.yml` | The list of software to install |
@@ -114,7 +116,7 @@ All of these are single lines in the notebook, and changing them is one of the e
 
 ## Bringing your own map
 
-The notebook works on any image of Middle-earth. Put your image in `data/`, point `MAP_IMAGE` at it in the first cell of Part 1, and add any place names it uses to `data/gazetteer.csv`. The ink colours in `ocr.isolate_ink` and `terrain.read_inks` are tuned to the workshop map, so a different map may need different thresholds, or may read well enough without that step. `terrain.read_inks` also expects the ocean along the map's left edge, and `terrain.MOUNT_DOOM` says where Mount Doom is drawn.
+The notebook works on any image of Middle-earth. Put your image in `data/`, point `MAP_IMAGE` at it in the first cell of Part 1, and add any place names it uses to `data/gazetteer.csv`. The ink colours in `ocr.isolate_ink` and `terrain.read_inks` are tuned to the workshop map, so a different map may need different thresholds, or may read well enough without that step. `terrain.read_inks` also expects the ocean along the map's left edge, and `terrain.MOUNT_DOOM` says where Mount Doom is drawn. The answer key for the investigation in section 1.6, `data/answer-key.csv`, only fits the workshop map: for your own map, draw its labels' boxes again (see [`data/README.md`](data/README.md)) or skip that section.
 
 The well-known published maps of Middle-earth are under copyright. That is why this repository ships a freely licensed sketch map instead.
 
@@ -132,6 +134,34 @@ The well-known published maps of Middle-earth are under copyright. That is why t
 The code and the notebook are under the [BSD 3-Clause licence](LICENSE). The files in `data/` keep their own licences, listed in [`data/README.md`](data/README.md). In particular the map, `data/middle-earth.png`, is CC BY-SA 4.0.
 
 ## Notes for the presenter
+
+### Running the session
+
+The notebook is built so that people practise making and checking choices, not just running cells. It marks what matters most:
+
+- **🔍 Investigations**, one per part (sections 1.6, 2.8 and 3.7): try several settings, check them against evidence, choose one and write down why. These are the core of the session, so protect their time.
+- **🔮 Predict** and **✋ Quick check** prompts come about every 10 to 15 minutes. Give people a minute to answer their neighbour *before* anyone opens the **Answer**. That minute shows you who is lost while there is still time to help.
+- **📝 Your notes** cells close each investigation. Asking two or three people to read theirs aloud is a quick way to see whether the idea landed.
+- **⏩ Run and move on** marks detail that can wait until home: cutting every UTM strip (section 2.5), the seven terrain rules (3.2), and the first half of Part 3 on a short evening.
+- **🧗 Challenges** keep people who finish early busy without holding the room.
+
+A route for an evening with beginners. These times are estimates: replace them with what the pilot (below) shows.
+
+| | About | Notes |
+|---|---|---|
+| Setup check and introduction | 10 min | |
+| Part 1, OCR | 40 min | Ends with the 1.6 investigation |
+| Part 2, georeferencing | 45 min | Skim the ⏩ part of 2.5; ends with the 2.8 investigation |
+| Part 3, terrain and lidar | 25 min | The finale: run 3.1 to 3.3 briskly, spend the time on the 3.7 investigation |
+| Credits | 5 min | Including the "measured, inferred or invented?" check |
+
+With half a day, give Part 3 the same depth as the other two.
+
+- **Pilot it first.** Before the real session, take two people who did not help build the workshop through the core route. Watch where they hesitate, and ask them to explain each choice they make in the investigations. Finish with something they have not seen, such as their own home town in section 2.7, and check that they can adapt the step and name one of its limits. Fix what they stumbled on.
+- **The QGIS demo** after section 2.4 needs QGIS on the presenter's laptop only. Install it, and add a basemap (for example OpenStreetMap, under XYZ Tiles), before the session.
+- **The answers** in the notebook (to the quick checks and investigations) quote the results on the computer the notebook was written on. OCR can differ a little between computers, so if yours differ, say so: that is a lesson too.
+
+### Checks before you share it
 
 - Run `./setup.sh` (or `setup.bat`) yourself before sharing the repository, on each kind of computer you can get hold of. See the note about `pixi.lock` below.
 - `.pixi-home/bin/pixi run run-all` runs the whole notebook start to finish and saves the result as `output/workshop-executed.ipynb`. It takes about a minute and makes a good pre-flight check.

@@ -2,8 +2,9 @@
 
 The notebook writes the PDAL pipeline itself. These helpers cover:
 
-* ``survey``   fly a pretend survey over a DEM and save it as a LAZ file  (NumPy, SciPy, PDAL)
-* ``view_3d``  an interactive 3D point cloud                            (pydeck / deck.gl)
+* ``survey``            fly a pretend survey over a DEM and save it as a LAZ file  (NumPy, SciPy, PDAL)
+* ``view_3d``           an interactive 3D point cloud                            (pydeck / deck.gl)
+* ``compare_surfaces``  surface models side by side, on one colour scale         (rasterio, Matplotlib)
 """
 
 from __future__ import annotations
@@ -253,3 +254,37 @@ def view_3d(points, color_by: str = "height", max_points: int = 120_000, point_s
         height=560,
     )
     show(deck)
+
+
+def compare_surfaces(*paths, titles=None, same_scale: bool = True, figsize=(14, 6.5)):
+    """Draw surface models (GeoTIFFs of heights) side by side, to compare them.
+
+    With ``same_scale`` (the default) every panel uses the colour scale of
+    the *first* surface, so one colour means one height in every panel, and
+    any height outside the first surface's range is drawn magenta, the colour
+    of noise in ``view_3d``. Without it, each panel stretches its colours over
+    its own heights, which is how most viewers show a single file.
+    Squares that no point reached are left white. Uses rasterio and Matplotlib.
+    """
+    import matplotlib.pyplot as plt
+    import rasterio
+    from matplotlib import colormaps
+
+    surfaces = []
+    for path in paths:
+        with rasterio.open(path) as surface:
+            surfaces.append(surface.read(1, masked=True))
+    titles = titles or [str(getattr(path, "name", path)) for path in paths]
+    colours = colormaps["terrain"].with_extremes(over="magenta", under="magenta", bad="white")
+    low, high = float(surfaces[0].min()), float(surfaces[0].max())
+
+    fig, axes = plt.subplots(1, len(surfaces), figsize=figsize, squeeze=False)
+    for ax, heights, title in zip(axes[0], surfaces, titles):
+        vmin, vmax = (low, high) if same_scale else (float(heights.min()), float(heights.max()))
+        image = ax.imshow(heights, cmap=colours, vmin=vmin, vmax=vmax)
+        ax.set_title(f"{title}\nhighest {heights.max():,.0f} m, lowest {heights.min():,.0f} m, "
+                     f"{heights.mask.mean():.0%} of squares empty", fontsize=10)
+        ax.axis("off")
+        fig.colorbar(image, ax=ax, shrink=0.75, extend="both" if same_scale else "neither", label="metres")
+    fig.tight_layout()
+    plt.show()

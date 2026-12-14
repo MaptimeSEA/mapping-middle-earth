@@ -8,6 +8,8 @@ pyproj and rasterio. These helpers cover the repetitive parts:
 * ``utm_coordinates``  give every place its UTM zone and metres     (pyproj)
 * ``tolkien_check``    compare with Tolkien's own latitude notes    (pandas)
 * ``nearest_cities``   which real city is each place closest to?    (GeoPandas)
+* ``compare_projections``  measure the same things in two projections (pyproj)
+* ``city``             look up a real city's longitude and latitude (Natural Earth)
 """
 
 from __future__ import annotations
@@ -287,3 +289,63 @@ def nearest_cities(places, max_places: int | None = None) -> pd.DataFrame:
         }
     )
     return table.head(max_places) if max_places else table
+
+
+def city(name: str) -> tuple[float, float]:
+    """The (longitude, latitude) of a city, from the Natural Earth list in ``data/cities.csv``.
+
+    Works offline. The list has about 1,250 of the world's larger cities;
+    ask for one it does not have and it suggests the closest names it knows.
+    """
+    from rapidfuzz import process
+
+    cities = pd.read_csv(DATA / "cities.csv")
+    found = cities[cities["city"].str.lower() == name.lower()]
+    if found.empty:
+        close = [match for match, _, _ in process.extract(name, cities["city"], limit=5)]
+        raise ValueError(f"{name!r} is not in data/cities.csv. Did you mean one of these? {', '.join(close)}")
+    row = found.iloc[0]
+    return float(row["lon"]), float(row["lat"])
+
+
+def compare_projections(places, *crss, far_away) -> pd.DataFrame:
+    """Read the same map with different projections, and measure the same things in each.
+
+    ``places`` is the GeoDataFrame from section 2.4: points in metres from
+    Bag End. The map is the same in every case; only the rule that turns
+    those metres into the real world changes. Each projection in ``crss``
+    must be centred on Bag End, as ours are. ``far_away`` is a distant
+    (longitude, latitude), such as ``SPACE_NEEDLE``.
+
+    For each projection it measures where Rivendell and Minas Tirith land,
+    compared with Tolkien's notes, and how far and in which direction the
+    map puts ``far_away`` from Bag End. The first column is the true value.
+    Uses pyproj.
+    """
+    import pyproj
+
+    geod = pyproj.Geod(ellps="WGS84")
+    bag_end = pyproj.Transformer.from_crs(crss[0], "EPSG:4326", always_xy=True).transform(0, 0)
+    bearing, _, metres = geod.inv(*bag_end, *far_away)
+    notes = {(place, reference): latitude for place, reference, latitude, _ in TOLKIEN_NOTES}
+    rows = {
+        "Rivendell: miles north (+) or south (-) of Oxford's latitude": (0, "Rivendell", "Oxford"),
+        "Minas Tirith: miles north (+) or south (-) of Florence's latitude": (0, "Minas Tirith", "Florence"),
+        "far_away: miles from Bag End": (round(metres / MILE), None, None),
+        "far_away: compass bearing from Bag End, in degrees": (round(bearing % 360), None, None),
+    }
+    table = pd.DataFrame({"true value": {row: true for row, (true, _, _) in rows.items()}})
+    for crs in crss:
+        lonlat = places.set_crs(crs, allow_override=True).to_crs("EPSG:4326")
+        east, north = pyproj.Transformer.from_crs("EPSG:4326", crs, always_xy=True).transform(*far_away)
+        column = {}
+        for row, (_, place, reference) in rows.items():
+            if place is not None:
+                lat = lonlat.geometry[place].y if place in lonlat.index else float("nan")
+                column[row] = round((lat - notes[(place, reference)]) * 111_195 / MILE)
+            elif "miles" in row:
+                column[row] = round(math.hypot(east, north) / MILE)
+            else:
+                column[row] = round(math.degrees(math.atan2(east, north)) % 360)
+        table[pyproj.CRS(crs).name] = pd.Series(column)
+    return table
