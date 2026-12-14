@@ -5,8 +5,8 @@
 We take a picture of a map of Middle-earth and turn it into real geographic data, using only free and open source software:
 
 1. **OCR**: teach the computer to read the place names off the map.
-2. **Georeferencing**: build a coordinate system for Middle-earth (with the Shire in England, as Tolkien intended), cut the map into UTM zones, and wrap it around a globe.
-3. **Lidar**: work out where Seattle is in Middle-earth, then visit it in a survey made of 31 billion laser measurements.
+2. **Georeferencing**: build a coordinate system for Middle-earth (with the Shire in England, as Tolkien intended), cut the map into UTM zones, wrap it around a globe, and work out where Seattle is in Middle-earth.
+3. **Terrain and lidar**: give Middle-earth its mountains, with a height map made from the map's own colours, then fly a pretend lidar survey over Mount Doom.
 
 Everything happens in one Jupyter notebook: [`workshop.ipynb`](workshop.ipynb).
 
@@ -60,7 +60,6 @@ jupyter lab workshop.ipynb
 | Setup stops with an error about disk space | It needs about 3 GB free. Make some room, then run it again |
 | The first notebook cell lists something as `MISSING` | Run setup again, then restart the notebook (**Kernel → Restart Kernel**) |
 | The globe or the 3D view is a blank box | Run the cell again. These views need no internet, but they do need your browser's 3D graphics (WebGL). If the box stays blank, open the notebook in a different browser |
-| No internet during Part 3 | The lidar cell has a line to un-comment that uses a copy shipped in `data/` |
 | OCR found different places from the presenter | Normal. Un-comment `places = ocr.load_reference_places()` at the end of Part 1 |
 | Nothing works and the workshop has started | Follow along in the [finished notebook](https://maptimeseattle.org/mapping-middle-earth/) while someone helps with your setup |
 
@@ -69,8 +68,8 @@ jupyter lab workshop.ipynb
 | | |
 |---|---|
 | `workshop.ipynb` | The workshop. Start here |
-| `middle_earth/` | A small helper library that keeps the notebook short. `ocr.py`, `georef.py`, `globe.py` and `lidar.py` match the parts of the workshop |
-| `data/` | The map, a list of place names, country outlines, cities and a lidar sample. Sources and licences are in [`data/README.md`](data/README.md) |
+| `middle_earth/` | A small helper library that keeps the notebook short. `ocr.py`, `georef.py`, `globe.py`, `terrain.py` and `lidar.py` match the parts of the workshop |
+| `data/` | The map, a list of place names, country outlines and cities. Sources and licences are in [`data/README.md`](data/README.md) |
 | `output/` | Everything the notebook creates. Safe to delete |
 | `setup.sh`, `setup.bat`, `start.sh`, `start.bat` | Setup and launch scripts |
 | `pixi.toml`, `environment.yml` | The list of software to install |
@@ -94,13 +93,14 @@ Every tool in this workshop is free and open source. The notebook introduces eac
 | [PROJ](https://proj.org) and [pyproj](https://pyproj4.github.io/pyproj/) | Coordinate systems, projections and distances | MIT |
 | [GDAL](https://gdal.org) and [Rasterio](https://rasterio.readthedocs.io) | GeoTIFFs, and warping the map into UTM | MIT, BSD-3-Clause |
 | [GeoPandas](https://geopandas.org), [Shapely](https://shapely.readthedocs.io) and [pandas](https://pandas.pydata.org) | Tables of places with geometry | BSD-3-Clause |
-| [PDAL](https://pdal.io) | Fetches and processes the lidar point cloud | BSD-3-Clause |
+| [SciPy](https://scipy.org) | Distances, flood fills and smoothing, to build the height map | BSD-3-Clause |
+| [PDAL](https://pdal.io) | Writes and processes the lidar point cloud | BSD-3-Clause |
 | [deck.gl](https://deck.gl) and [pydeck](https://deckgl.readthedocs.io) | The globe and the 3D point cloud | MIT, Apache-2.0 |
-| [Matplotlib](https://matplotlib.org) | Plots and the hillshade | PSF-style |
+| [Matplotlib](https://matplotlib.org) | Plots, the shaded relief and the hillshade | PSF-style |
 | [JupyterLab](https://jupyter.org) | The notebook | BSD-3-Clause |
 | [pixi](https://pixi.sh) and [conda-forge](https://conda-forge.org) | Install all of the above | BSD-3-Clause |
 
-The data is open too: the map is by Ian Alexander (CC BY-SA 4.0, Wikimedia Commons), country outlines and cities are from Natural Earth (public domain), and the lidar is from the USGS 3D Elevation Program (public domain). Details are in [`data/README.md`](data/README.md).
+The data is open too: the map is by Ian Alexander (CC BY-SA 4.0, Wikimedia Commons), and country outlines and cities are from Natural Earth (public domain). The height map and the lidar are made from the map in the notebook, so they are CC BY-SA too. Details are in [`data/README.md`](data/README.md).
 
 ## The coordinate system, in brief
 
@@ -114,7 +114,7 @@ All of these are single lines in the notebook, and changing them is one of the e
 
 ## Bringing your own map
 
-The notebook works on any image of Middle-earth. Put your image in `data/`, point `MAP_IMAGE` at it in the first cell of Part 1, and add any place names it uses to `data/gazetteer.csv`. The ink colours in `ocr.isolate_ink` are tuned to the workshop map, so a different map may need different thresholds, or may read well enough without that step.
+The notebook works on any image of Middle-earth. Put your image in `data/`, point `MAP_IMAGE` at it in the first cell of Part 1, and add any place names it uses to `data/gazetteer.csv`. The ink colours in `ocr.isolate_ink` and `terrain.read_inks` are tuned to the workshop map, so a different map may need different thresholds, or may read well enough without that step. `terrain.read_inks` also expects the ocean along the map's left edge, and `terrain.MOUNT_DOOM` says where Mount Doom is drawn.
 
 The well-known published maps of Middle-earth are under copyright. That is why this repository ships a freely licensed sketch map instead.
 
@@ -136,10 +136,10 @@ The code and the notebook are under the [BSD 3-Clause licence](LICENSE). The fil
 - Run `./setup.sh` (or `setup.bat`) yourself before sharing the repository, on each kind of computer you can get hold of. See the note about `pixi.lock` below.
 - `.pixi-home/bin/pixi run run-all` runs the whole notebook start to finish and saves the result as `output/workshop-executed.ipynb`. It takes about a minute and makes a good pre-flight check.
 - `.pixi-home/bin/pixi run test` runs the helper library's tests.
-- `.pixi-home/bin/pixi run exercises` runs the notebook three more times with the "Your turn" edits made, to check that the exercises still work. If you reword a code cell that an exercise edits, update the list at the top of `scripts/try_exercises.py` to match.
+- `.pixi-home/bin/pixi run exercises` runs the notebook two more times with the "Your turn" edits made, to check that the exercises still work. If you reword a code cell that an exercise edits, update the list at the top of `scripts/try_exercises.py` to match.
 - GitHub does all of the above for you, from a clean machine, on Linux, macOS (Apple silicon and Intel) and Windows (Intel/AMD and ARM). It runs on every pull request, on every change to `main` and once a week: see the [Actions tab](https://github.com/MaptimeSEA/mapping-middle-earth/actions). Each run keeps the finished notebook from every machine as a web page, which you can download from the run's summary page. The recipe is `.github/workflows/ci.yml`.
 - When a run on `main` passes on every machine, GitHub publishes the Linux copy of the finished notebook at <https://maptimeseattle.org/mapping-middle-earth/>. Every change to `main` and every weekly run refreshes it, and it always comes from a version that works everywhere. `.pixi-home/bin/pixi run site` makes the same page on your computer as `output/site/index.html`; run `run-all` first.
 - The first time `setup.sh` runs it creates `pixi.lock`, which records the exact version of every package. Commit that file. Attendees then get precisely the versions you tested with.
-- The notebook is saved without outputs on purpose. Run with outputs it grows to about 28 MB, mostly the two globes and the point cloud. If you run it and save, clear the outputs again before committing: `.pixi-home/bin/pixi run jupyter nbconvert --clear-output --inplace workshop.ipynb`
-- Part 3 fetches about 390,000 points from a public USGS bucket in about two seconds. If the venue wifi is bad, the commented-out line in that cell switches to the copy in `data/`.
-- That download is the only thing in the notebook that uses the internet. The globes and the 3D point cloud do not: `globe.show` draws them with the copy of deck.gl that is inside the pydeck package, so `pixi.lock` pins it like everything else. Plain pydeck would have each browser download deck.gl, and whatever version is newest that day, every time a globe is drawn.
+- The notebook is saved without outputs on purpose. Run with outputs it grows to about 30 MB, mostly the two globes and the point cloud. If you run it and save, clear the outputs again before committing: `.pixi-home/bin/pixi run jupyter nbconvert --clear-output --inplace workshop.ipynb`
+- Nothing in the notebook uses the internet, so the venue wifi cannot stop it. Part 3 makes its own height map and lidar from the map, in about ten seconds.
+- That includes the globes and the 3D point cloud: `globe.show` draws them with the copy of deck.gl that is inside the pydeck package, so `pixi.lock` pins it like everything else. Plain pydeck would have each browser download deck.gl, and whatever version is newest that day, every time a globe is drawn.

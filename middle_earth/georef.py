@@ -27,6 +27,9 @@ LEAGUE = 3 * MILE        # Tolkien's league is three miles
 # of Oxford" -- Tolkien, Letter 294. We pin Hobbiton to the centre of Oxford.
 OXFORD = (-1.2577, 51.7520)  # (longitude, latitude)
 
+# Where Maptime Seattle is, more or less.
+SPACE_NEEDLE = (-122.3493, 47.6205)  # (longitude, latitude)
+
 
 # --------------------------------------------------------------------------
 # UTM: sixty flat maps that cover the world

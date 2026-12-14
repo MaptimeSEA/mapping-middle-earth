@@ -31,27 +31,27 @@ NOTEBOOK = ROOT / "workshop.ipynb"
 # One entry per run: a name, and the edits to make before running.
 # Each edit is (text to find in a code cell, what to type in its place).
 RUNS = {
-    "catch-up file, the other projection, bigger lidar box": [
+    "catch-up file, the other projection, a survey of Moria with nothing filtered out": [
         # Part 1 checkpoint: load the saved places instead of your own OCR results
         ("# places = ocr.load_reference_places()", "places = ocr.load_reference_places()"),
         # 2.6: a projection in which level lines on the map are lines of latitude
         ("AzimuthalEquidistantConversion", "EquidistantCylindricalConversion"),
         ("latitude_natural_origin=BAG_END[1]", "latitude_natural_origin=BAG_END[1], latitude_first_parallel=BAG_END[1]"),
-        # 3.3: a bigger box of lidar, coloured by what the surveyors labelled it
-        ("size=400", "size=800"),
+        # 3.6: survey somewhere else, keep the noise, and colour by class
+        ('lidar.survey(OUTPUT / "middle-earth-dem.tif", OUTPUT / "mount-doom.laz")',
+         'lidar.survey(OUTPUT / "middle-earth-dem.tif", OUTPUT / "mount-doom.laz", centre=places.geometry["Moria"])'),
+        ("    | pdal.Filter.expression(", "    # | pdal.Filter.expression("),
         ('color_by="height"', 'color_by="class"'),
     ],
-    "Bag End in Sarehole, lidar at Gas Works Park": [
+    "Bag End in Sarehole, another Middle-earth lit from the south-east": [
         # 1.4: ask the gazetteer for somewhere that is not in Middle-earth
         ('"eEdoras"', '"Seattle"'),
         # 2.6: move Bag End, and leave a layer off the globe
         ("BAG_END = georef.OXFORD", "BAG_END = (-1.8558, 52.4346)"),
         ("*globe.utm_zones(),", "# *globe.utm_zones(),"),
-        # end of Part 3: somewhere else in King County
-        ("seattle = lidar.SPACE_NEEDLE", "seattle = (-122.3344, 47.6456)"),
-    ],
-    "no wifi: lidar from the copy in data": [
-        ("# source = pdal.Reader.las(str(lidar.SAMPLE))", "source = pdal.Reader.las(str(lidar.SAMPLE))"),
+        # 3.3: a different seed, and the sun in the south-east
+        ("terrain.build_dem(inks, metres_per_pixel)", "terrain.build_dem(inks, metres_per_pixel, seed=1)"),
+        ("azdeg=315", "azdeg=135"),
     ],
 }
 

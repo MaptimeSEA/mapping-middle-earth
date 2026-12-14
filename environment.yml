@@ -20,7 +20,8 @@ dependencies:
   - pyproj            # PROJ
   - rasterio          # GDAL
   - geopandas
-  # --- Lidar ---
+  # --- Terrain and lidar ---
+  - scipy             # distances and smoothing, for the DEM
   - python-pdal       # PDAL
   # --- Visualisation ---
   - pydeck            # deck.gl
