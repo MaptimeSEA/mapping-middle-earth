@@ -1,7 +1,7 @@
 """Quick tests of the helper library.    pixi run test
 
-They need no internet and finish in a few seconds. They do not run OCR;
-`pixi run run-all` executes the whole notebook for that.
+They need no internet and finish in well under a minute. They do not run
+OCR; `pixi run run-all` executes the whole notebook for that.
 """
 
 import sys
@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import pandas as pd
 
-from middle_earth import DATA, georef, globe, lidar, ocr
+from middle_earth import DATA, MAP_IMAGE, georef, globe, lidar, ocr, terrain
 
 
 def word(text, col, row, width=None, height=20, line=0):
@@ -23,7 +23,7 @@ class UtmZones(unittest.TestCase):
     def test_known_places(self):
         self.assertEqual(str(georef.utm_zone(*georef.OXFORD)), "30N")
         self.assertEqual(georef.utm_zone(*georef.OXFORD).epsg, 32630)
-        self.assertEqual(georef.utm_zone(*lidar.SPACE_NEEDLE).epsg, 32610)
+        self.assertEqual(georef.utm_zone(*georef.SPACE_NEEDLE).epsg, 32610)
         self.assertEqual(georef.utm_zone(151.21, -33.87).epsg, 32756)  # Sydney: southern hemisphere
 
     def test_whole_world(self):
@@ -93,26 +93,44 @@ class Data(unittest.TestCase):
         self.assertEqual(caught.exception._render_traceback_(), [message])
 
     def test_shipped_files_exist(self):
-        for filename in ("middle-earth.png", "countries.geojson", "cities.csv", "seattle-center.laz"):
+        for filename in ("middle-earth.png", "countries.geojson", "cities.csv"):
             self.assertTrue((DATA / filename).exists(), filename)
 
 
-def land(projection):
-    """Repeat the notebook's Part 2 on the saved OCR results, with a projection centred on Oxford.
+def bag_end_at_oxford():
+    """The notebook's own projection, from section 2.2."""
+    from pyproj.crs.coordinate_operation import AzimuthalEquidistantConversion
+
+    return AzimuthalEquidistantConversion(
+        longitude_natural_origin=georef.OXFORD[0], latitude_natural_origin=georef.OXFORD[1])
+
+
+def georeference(projection):
+    """Repeat the notebook's sections 2.1 to 2.3 on the saved OCR results.
 
     ``projection`` is one of pyproj's conversion classes, as in section 2.2.
-    Returns the places twice: in Middle-earth metres, and in longitude/latitude.
+    Returns the places, metres per pixel, the coordinate system and the transform.
     """
-    import geopandas as gpd
     from pyproj.crs import ProjectedCRS
     from rasterio.transform import from_origin
 
     places = ocr.load_reference_places()
     hobbiton, minas_tirith = places.loc["Hobbiton"], places.loc["Minas Tirith"]
     metres_per_pixel = 600 * georef.MILE / (minas_tirith.row - hobbiton.row)
-    crs = ProjectedCRS(name="Middle-earth", conversion=projection)
+    crs = ProjectedCRS(name="Middle-earth (centred on Bag End)", conversion=projection)
     transform = from_origin(-hobbiton.col * metres_per_pixel, hobbiton.row * metres_per_pixel,
                             metres_per_pixel, metres_per_pixel)
+    return places, metres_per_pixel, crs, transform
+
+
+def land(projection):
+    """Repeat the notebook's Part 2 on the saved OCR results, as far as section 2.4.
+
+    Returns the places twice: in Middle-earth metres, and in longitude/latitude.
+    """
+    import geopandas as gpd
+
+    places, _, crs, transform = georeference(projection)
     east, north = transform @ (places.col, places.row)
     located = gpd.GeoDataFrame(places, geometry=gpd.points_from_xy(east, north), crs=crs)
     return located, located.to_crs("EPSG:4326")
@@ -120,10 +138,7 @@ def land(projection):
 
 class Georeferencing(unittest.TestCase):
     def test_reference_places_land_where_the_notebook_says(self):
-        from pyproj.crs.coordinate_operation import AzimuthalEquidistantConversion
-
-        located, lonlat = land(AzimuthalEquidistantConversion(
-            longitude_natural_origin=georef.OXFORD[0], latitude_natural_origin=georef.OXFORD[1]))
+        located, lonlat = land(bag_end_at_oxford())
 
         # Hobbiton is pinned to Oxford
         self.assertAlmostEqual(lonlat.geometry["Hobbiton"].x, georef.OXFORD[0], places=4)
@@ -218,7 +233,7 @@ class Globe(unittest.TestCase):
     def test_page_downloads_nothing(self):
         import pydeck as pdk
 
-        deck = pdk.Deck([globe.route(georef.OXFORD, lidar.SPACE_NEEDLE)], map_provider=None)
+        deck = pdk.Deck([globe.route(georef.OXFORD, georef.SPACE_NEEDLE)], map_provider=None)
         page = globe.page(deck)
         deckgl = globe.deckgl_file().read_text(encoding="utf-8")
         self.assertIn(deckgl, page)             # deck.gl is written into the page ...
@@ -233,20 +248,203 @@ class Globe(unittest.TestCase):
         self.assertEqual(globe.page(deck).count("</script>"), 2)    # only the page's own two
 
 
-class Lidar(unittest.TestCase):
-    def test_box_is_the_right_size_and_zone(self):
-        bounds = lidar.box(*lidar.SPACE_NEEDLE, size=400)
-        self.assertTrue(bounds.endswith("/ EPSG:32610"))
-        numbers = [float(n) for n in bounds.split("/")[0].replace("(", "").replace(")", "")
-                   .replace("[", "").replace("]", "").split(",")]
-        self.assertAlmostEqual(numbers[1] - numbers[0], 400, places=1)
-        self.assertAlmostEqual(numbers[3] - numbers[2], 400, places=1)
+class Terrain(unittest.TestCase):
+    """Part 3: the DEM made from the workshop map, the pretend survey, and what the notebook says about them.
 
-    def test_sample_file_reads(self):
+    The DEM is built once, from the saved OCR results, as the notebook builds it.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        import tempfile
+
+        import rasterio
+
+        cls.places, cls.metres_per_pixel, cls.crs, cls.transform = georeference(bag_end_at_oxford())
+        cls.inks = terrain.read_inks(MAP_IMAGE)
+        cls.heights = terrain.build_dem(cls.inks, cls.metres_per_pixel)
+
+        cls.folder = tempfile.TemporaryDirectory()
+        cls.dem = Path(cls.folder.name) / "dem.tif"
+        with rasterio.open(cls.dem, "w", driver="GTiff", count=1, height=cls.heights.shape[0],
+                           width=cls.heights.shape[1], dtype=cls.heights.dtype,
+                           crs=cls.crs, transform=cls.transform) as dem:
+            dem.write(cls.heights, 1)
+        cls.laz = Path(cls.folder.name) / "mount-doom.laz"
+        cls.centre = lidar.survey(cls.dem, cls.laz)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.folder.cleanup()
+
+    def pixel(self, name):
+        place = self.places.loc[name]
+        return int(place.row), int(place.col)
+
+    def read(self, *stages):
         import pdal
 
-        pipeline = pdal.Reader.las(str(lidar.SAMPLE)).pipeline()
-        self.assertGreater(pipeline.execute(), 100_000)
+        pipeline = pdal.Reader.las(str(self.laz)).pipeline()
+        for stage in stages:
+            pipeline |= stage
+        pipeline.execute()
+        return pipeline.arrays[0], pipeline.metadata["metadata"]
+
+    def test_the_inks(self):
+        inks = self.inks
+        self.assertAlmostEqual(inks.land.mean(), 0.72, delta=0.03)
+        self.assertAlmostEqual(inks.mountains.mean(), 0.075, delta=0.015)
+        self.assertGreater(inks.forest.mean(), 0.02)
+        self.assertGreater(inks.lakes.mean(), 0.004)
+        self.assertGreater(inks.rivers.sum(), 10_000)
+        for name in ("Hobbiton", "Rivendell", "Minas Tirith", "Edoras"):
+            self.assertTrue(inks.land[self.pixel(name)], name)
+        self.assertTrue(inks.sea[1500, 50])                                # the ocean, far to the west
+        self.assertTrue(inks.sea[2600, 1500])                              # the Bay of Belfalas
+        self.assertTrue(inks.land[50, 3800])                               # the far north-east
+        self.assertFalse((inks.rivers & inks.lakes).any())                 # "Sea of Rhun" is written in blue
+
+    def test_the_rules_in_section_3_2(self):
+        import numpy as np
+        from scipy import ndimage
+
+        heights, inks = self.heights, self.inks
+        self.assertEqual(heights.shape, inks.shape)                        # one height per map pixel
+        self.assertGreater((heights[inks.sea] < 0).mean(), 0.99)
+        self.assertGreater((heights[inks.land] > 0).mean(), 0.99)
+        # 1. "from just above sea level at the coast to about 400 m"
+        km = self.metres_per_pixel / 1000
+        from_sea = ndimage.distance_transform_edt(inks.land) * km
+        far_from = (ndimage.distance_transform_edt(~inks.mountains) * km > 60) & \
+                   (ndimage.distance_transform_edt(~inks.rivers) * km > 60)
+        lowlands = inks.land & ~inks.mountains & ~inks.lakes
+        self.assertLess(np.median(heights[lowlands & (from_sea < 5)]), 50)
+        self.assertAlmostEqual(np.median(heights[lowlands & (from_sea > 300) & far_from]), 400, delta=50)
+        # 3. mountains stand tall, up to about 4,000 m
+        self.assertAlmostEqual(heights.max(), 4000, delta=600)
+        self.assertGreater(np.median(heights[inks.mountains]), 3 * np.median(heights[lowlands]))
+        # 4. "down to about 3,000 m"
+        self.assertAlmostEqual(heights.min(), -3000, delta=600)
+
+    def test_lakes_are_flat(self):
+        import numpy as np
+        from scipy import ndimage
+
+        labels, count = ndimage.label(self.inks.lakes)
+        for number in range(1, count + 1):
+            self.assertEqual(np.ptp(self.heights[labels == number]), 0, f"lake {number}")
+
+    def test_mount_doom_is_as_tolkien_describes(self):
+        col, row = terrain.MOUNT_DOOM
+        around = self.heights[row - 40:row + 41, col - 40:col + 41]
+        plain = around[[0, 0, -1, -1], [0, -1, 0, -1]].mean()
+        # "a huge base about 3,000 feet high, a central cone half as high again on top"
+        self.assertAlmostEqual(around.max() - plain, 4500 * terrain.FOOT, delta=250)
+        self.assertEqual(terrain.doom_height(0) + terrain.DOOM_CRATER_DEPTH, 4500 * terrain.FOOT)
+
+    def test_same_seed_same_noise(self):
+        import numpy as np
+
+        first = terrain.fractal_noise((64, 64), 2.5, np.random.default_rng(1))
+        again = terrain.fractal_noise((64, 64), 2.5, np.random.default_rng(1))
+        other = terrain.fractal_noise((64, 64), 2.5, np.random.default_rng(2))
+        self.assertTrue(np.array_equal(first, again))
+        self.assertFalse(np.array_equal(first, other))
+
+    def test_the_survey(self):
+        import numpy as np
+
+        points, metadata = self.read()
+        # "spots about 22 m apart over a 14 km square", plus the junk
+        self.assertAlmostEqual(np.sum(points["Classification"] != 18), (14_000 // 22) ** 2, delta=10)
+        self.assertEqual(set(np.unique(points["Classification"])), {2, 7, 18, 64})
+        self.assertTrue(points["Synthetic"].all())
+        self.assertIn("Middle-earth", metadata["readers.las"]["srs"]["wkt"])
+        self.assertEqual(metadata["readers.las"]["minor_version"], 4)
+        # The crater is there, at full detail: the rim stands above the lava lake.
+        ground = points[points["Classification"] != 18]
+        from_doom = np.hypot(ground["X"] - self.centre[0], ground["Y"] - self.centre[1])
+        lake = ground["Z"][from_doom < 150].max()
+        rim = ground["Z"][np.abs(from_doom - terrain.DOOM_CRATER_RADIUS) < 40].mean()
+        self.assertGreater(rim - lake, 60)
+        plain = np.median(ground["Z"][from_doom > 6500])
+        self.assertAlmostEqual(ground["Z"].max() - plain, 4500 * terrain.FOOT, delta=200)
+
+    def test_the_pipeline_in_section_3_5(self):
+        import numpy as np
+        import pdal
+
+        zone = georef.utm_zone(*self.lonlat())
+        points, _ = self.read(pdal.Filter.expression(expression="Classification != 7 && Classification != 18"),
+                              pdal.Filter.reprojection(out_srs=f"EPSG:{zone.epsg}"))
+        self.assertEqual(set(np.unique(points["Classification"])), {2, 64})
+        self.assertTrue((np.abs(points["X"] - 500_000) < 400_000).all())   # UTM eastings
+
+    def lonlat(self):
+        import pyproj
+
+        return pyproj.Transformer.from_crs(self.crs, "EPSG:4326", always_xy=True).transform(*self.centre)
+
+    def test_what_the_notebook_says_about_mount_doom(self):
+        import geopandas as gpd
+        import numpy as np
+        import pyproj
+
+        lon, lat = self.lonlat()
+        zone = georef.utm_zone(lon, lat)
+        self.assertEqual(str(zone), "33N")
+        # "Mount Doom stands in the Adriatic Sea, about 80 miles off Bari"
+        doom = gpd.GeoDataFrame({"kind": ["landmark"]}, index=["Mount Doom"],
+                                geometry=gpd.points_from_xy([self.centre[0]], [self.centre[1]]), crs=self.crs)
+        nearest = georef.nearest_cities(doom).loc["Mount Doom"]
+        self.assertEqual(nearest["nearest city"], "Bari")
+        self.assertAlmostEqual(nearest["miles away"], 80, delta=10)
+        self.assertTrue(13.5 < lon < 19.5 and 40 < lat < 45.5)             # the Adriatic, roughly
+        # "a thousand miles away, it is about 12 degrees off"
+        self.assertAlmostEqual(np.hypot(*self.centre) / georef.MILE, 1000, delta=100)
+        to_utm = pyproj.Transformer.from_crs(self.crs, f"EPSG:{zone.epsg}", always_xy=True)
+        x0, y0 = to_utm.transform(*self.centre)
+        x1, y1 = to_utm.transform(self.centre[0], self.centre[1] + 1000)
+        self.assertAlmostEqual(np.degrees(np.arctan2(x1 - x0, y1 - y0)), 12, delta=1)
+
+    def test_a_survey_somewhere_else(self):
+        import numpy as np
+        import pdal
+
+        laz = Path(self.folder.name) / "moria.laz"
+        centre = lidar.survey(self.dem, laz, centre=self.places_located().geometry["Moria"])
+        pipeline = pdal.Reader.las(str(laz)).pipeline()
+        pipeline.execute()
+        points = pipeline.arrays[0]
+        self.assertNotIn(64, points["Classification"])                     # no lava under the Misty Mountains
+        self.assertGreater(np.ptp(points["Z"][points["Classification"] == 2]), 500)
+        self.assertGreater(np.hypot(centre[0] - self.centre[0], centre[1] - self.centre[1]), 500_000)
+
+    def places_located(self):
+        import geopandas as gpd
+
+        east, north = self.transform @ (self.places.col, self.places.row)
+        return gpd.GeoDataFrame(self.places, geometry=gpd.points_from_xy(east, north), crs=self.crs)
+
+
+class Lidar(unittest.TestCase):
+    def test_view_3d_draws_both_ways(self):
+        import numpy as np
+
+        points = np.zeros(500, dtype=[("X", "f8"), ("Y", "f8"), ("Z", "f8"), ("Classification", "u1")])
+        points["X"], points["Y"] = np.random.default_rng(0).random((2, 500)) * 100
+        points["Z"] = points["X"] / 10
+        points["Classification"] = 2
+        drawn = []
+        original, lidar.show = lidar.show, drawn.append
+        try:
+            lidar.view_3d(points, color_by="height", exaggerate=2)
+            lidar.view_3d(points, color_by="class")
+        finally:
+            lidar.show = original
+        self.assertEqual(len(drawn), 2)
+        with self.assertRaises(ValueError):
+            lidar.view_3d(points, color_by="smell")
 
 
 if __name__ == "__main__":

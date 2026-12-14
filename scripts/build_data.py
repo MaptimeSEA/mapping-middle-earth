@@ -25,7 +25,6 @@ MAP_URL = (
     "Sketch_Map_of_Middle-earth.svg/3840px-Sketch_Map_of_Middle-earth.svg.png"
 )
 NATURAL_EARTH = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/"
-USGS_KING_COUNTY = "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/WA_KingCo_1_2021/ept.json"
 
 
 def fetch(url: str) -> bytes:
@@ -99,30 +98,7 @@ def build_cities():
     print(f"wrote {out.name}: {len(rows)} cities")
 
 
-def build_lidar():
-    """A small lidar sample around the Space Needle (USGS 3DEP, public domain).
-
-    Offline fallback for Part 3, in case the venue wifi gives out.
-    """
-    import pdal
-
-    sys.path.insert(0, str(DATA.parent))
-    from middle_earth import lidar
-
-    out = DATA / "seattle-center.laz"
-    # Kept in the survey's own coordinates (web mercator), exactly as the live
-    # service returns it, so the notebook's pipeline works on either source.
-    pipeline = (
-        pdal.Reader.ept(USGS_KING_COUNTY, bounds=lidar.box(*lidar.SPACE_NEEDLE, size=400), resolution=2.0)
-        | pdal.Writer.las(str(out), compression="laszip", forward="header", a_srs="EPSG:3857",
-                          scale_x=0.01, scale_y=0.01, scale_z=0.01,
-                          offset_x="auto", offset_y="auto", offset_z="auto")
-    )
-    count = pipeline.execute()
-    print(f"wrote {out.name}: {count:,} points, {out.stat().st_size / 1e6:.1f} MB")
-
-
-PARTS = {"map": build_map, "land": build_land, "cities": build_cities, "lidar": build_lidar}
+PARTS = {"map": build_map, "land": build_land, "cities": build_cities}
 
 if __name__ == "__main__":
     DATA.mkdir(exist_ok=True)

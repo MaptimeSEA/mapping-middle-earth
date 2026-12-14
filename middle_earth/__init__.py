@@ -4,7 +4,7 @@ The notebook imports the open source libraries directly so you can see them
 at work. This package only holds the plumbing that would otherwise clutter
 the tutorial. Every helper says in its docstring which library it leans on.
 
-    from middle_earth import ocr, georef, globe, lidar
+    from middle_earth import ocr, georef, globe, terrain, lidar
 """
 
 import os

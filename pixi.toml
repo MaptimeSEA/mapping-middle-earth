@@ -25,7 +25,8 @@ pyproj = ">=3.7"            # PROJ
 rasterio = ">=1.4"          # GDAL
 geopandas = ">=1.0"
 
-# --- Lidar ---
+# --- Terrain and lidar ---
+scipy = ">=1.11"            # distances and smoothing, for the DEM
 python-pdal = ">=3.4"       # PDAL
 
 # --- Visualisation ---

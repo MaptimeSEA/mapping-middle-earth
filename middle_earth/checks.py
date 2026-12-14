@@ -22,6 +22,7 @@ PROJECTS = [
     ("RapidFuzz", "rapidfuzz", "Fuzzy text matching, to forgive OCR typos", "MIT", "https://rapidfuzz.github.io/RapidFuzz"),
     ("Pillow", "PIL", "Opens and edits images", "MIT-CMU", "https://python-pillow.github.io"),
     ("NumPy", "numpy", "Fast arrays of numbers (pixels, points)", "BSD-3-Clause", "https://numpy.org"),
+    ("SciPy", "scipy", "Distances, flood fills and smooth enlarging, for the DEM", "BSD-3-Clause", "https://scipy.org"),
     ("pandas", "pandas", "Tables", "BSD-3-Clause", "https://pandas.pydata.org"),
     ("PROJ", "proj", "Coordinate systems and map projections", "MIT", "https://proj.org"),
     ("pyproj", "pyproj", "PROJ, from Python", "MIT", "https://pyproj4.github.io/pyproj"),
@@ -33,12 +34,12 @@ PROJECTS = [
     ("PDAL Python", "pdal", "PDAL pipelines, from Python", "BSD-3-Clause", "https://github.com/PDAL/python"),
     ("deck.gl", "deck.gl", "Draws the globe and the 3D point cloud in the browser", "MIT", "https://deck.gl"),
     ("pydeck", "pydeck", "deck.gl, from Python", "Apache-2.0", "https://deckgl.readthedocs.io"),
-    ("Matplotlib", "matplotlib", "Plots", "PSF-style", "https://matplotlib.org"),
+    ("Matplotlib", "matplotlib", "Plots, and the shaded relief", "PSF-style", "https://matplotlib.org"),
     ("JupyterLab", "jupyterlab", "This notebook", "BSD-3-Clause", "https://jupyter.org"),
     ("Python", "python", "The language holding it all together", "PSF-2.0", "https://python.org"),
 ]
 
-DATA_FILES = ["middle-earth.png", "gazetteer.csv", "countries.geojson", "cities.csv", "seattle-center.laz"]
+DATA_FILES = ["middle-earth.png", "gazetteer.csv", "countries.geojson", "cities.csv"]
 
 
 def _version(key: str) -> str | None:
