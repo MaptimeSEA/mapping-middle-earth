@@ -39,7 +39,7 @@ PROJECTS = [
     ("Python", "python", "The language holding it all together", "PSF-2.0", "https://python.org"),
 ]
 
-DATA_FILES = ["middle-earth.png", "gazetteer.csv", "countries.geojson", "cities.csv"]
+DATA_FILES = ["middle-earth.png", "gazetteer.csv", "answer-key.csv", "countries.geojson", "cities.csv"]
 
 
 def _version(key: str) -> str | None:

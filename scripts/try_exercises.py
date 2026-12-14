@@ -31,27 +31,36 @@ NOTEBOOK = ROOT / "workshop.ipynb"
 # One entry per run: a name, and the edits to make before running.
 # Each edit is (text to find in a code cell, what to type in its place).
 RUNS = {
-    "catch-up file, the other projection, a survey of Moria with nothing filtered out": [
+    "catch-up file, more ink, a survey of Moria in a tighter grid, each surface on its own scale": [
+        # 1.3: let more of the map through as "black" ink
+        ('ink="black")', 'ink="black", darker_than=200)'),
         # Part 1 checkpoint: load the saved places instead of your own OCR results
         ("# places = ocr.load_reference_places()", "places = ocr.load_reference_places()"),
-        # 2.6: a projection in which level lines on the map are lines of latitude
-        ("AzimuthalEquidistantConversion", "EquidistantCylindricalConversion"),
-        ("latitude_natural_origin=BAG_END[1]", "latitude_natural_origin=BAG_END[1], latitude_first_parallel=BAG_END[1]"),
-        # 3.6: survey somewhere else, keep the noise, and colour by class
+        # 3.6: survey somewhere else, and colour by class
         ('lidar.survey(OUTPUT / "middle-earth-dem.tif", OUTPUT / "mount-doom.laz")',
          'lidar.survey(OUTPUT / "middle-earth-dem.tif", OUTPUT / "mount-doom.laz", centre=places.geometry["Moria"])'),
-        ("    | pdal.Filter.expression(", "    # | pdal.Filter.expression("),
         ('color_by="height"', 'color_by="class"'),
+        # 3.7: a smaller search radius, and each surface stretched over its own heights
+        ('"mount-doom-surface-unfiltered.tif"), resolution=30.0, output_type="max"',
+         '"mount-doom-surface-unfiltered.tif"), resolution=30.0, output_type="max", radius=15'),
+        ('titles=["noise filtered out", "noise left in"]', 'titles=["noise filtered out", "noise left in"], same_scale=False'),
     ],
-    "Bag End in Sarehole, another Middle-earth lit from the south-east": [
+    "a loose matcher, Bag End in Sarehole, Lisbon, another Middle-earth lit from the south-east": [
         # 1.4: ask the gazetteer for somewhere that is not in Middle-earth
         ('"eEdoras"', '"Seattle"'),
+        # 1.6: the loosest setting in the investigation, rubbish and all
+        ("min_score = 78", "min_score = 50"),
         # 2.6: move Bag End, and leave a layer off the globe
         ("BAG_END = georef.OXFORD", "BAG_END = (-1.8558, 52.4346)"),
         ("*globe.utm_zones(),", "# *globe.utm_zones(),"),
+        # 2.7: somewhere you know, which 2.8 then measures
+        ("seattle = georef.SPACE_NEEDLE", 'seattle = georef.city("Lisbon")'),
         # 3.3: a different seed, and the sun in the south-east
         ("terrain.build_dem(inks, metres_per_pixel)", "terrain.build_dem(inks, metres_per_pixel, seed=1)"),
         ("azdeg=315", "azdeg=135"),
+        # 3.7: the lowest point near each square, not the highest
+        ('"mount-doom-surface-unfiltered.tif"), resolution=30.0, output_type="max"',
+         '"mount-doom-surface-unfiltered.tif"), resolution=30.0, output_type="min"'),
     ],
 }
 

@@ -63,6 +63,27 @@ class Matching(unittest.TestCase):
         words = pd.DataFrame([word("ss", 10, 10), word("Ww-", 50, 50), word("xqzvkj", 90, 90)])
         self.assertEqual(len(ocr.match_places(words)), 0)
 
+    def test_grading_against_the_answer_key(self):
+        key = pd.DataFrame([
+            {"name": "Hobbiton", "label": "Hobbiton", "left": 450, "top": 290, "right": 550, "bottom": 310},
+            {"name": "Ithilien", "label": "N. Ithilien", "left": 0, "top": 0, "right": 50, "bottom": 50},
+            {"name": "Ithilien", "label": "S. Ithilien", "left": 0, "top": 900, "right": 50, "bottom": 950},
+            {"name": "Bree", "label": "Bree", "left": 100, "top": 100, "right": 140, "bottom": 120},
+        ])
+        words = pd.DataFrame([word("Hobbiton", 500, 300), word("Ithilien", 25, 925),
+                              word("Bree", 800, 800), word("Edoras", 600, 600)])
+        graded = ocr.grade(ocr.match_places(words), key)
+        self.assertEqual(graded.loc["Hobbiton", "verdict"], "right")
+        self.assertEqual(graded.loc["Ithilien", "verdict"], "right")           # either of its labels will do
+        self.assertEqual(graded.loc["Bree", "verdict"], "wrong place")
+        self.assertEqual(graded.loc["Edoras", "verdict"], "not on this map")
+        self.assertEqual(ocr.missed(ocr.match_places(words), key), ["Bree"])
+
+        table = ocr.try_scores(words, ocr.load_gazetteer(), key, scores=[78, 101])
+        self.assertEqual(table.loc[78, ["found", "right", "wrong", "missed"]].tolist(), [4, 2, 2, 1])
+        self.assertEqual(table.loc[101, ["found", "right", "wrong", "missed"]].tolist(), [0, 0, 0, 3])
+        self.assertIn("Bree", table.loc[78, "the wrong ones"])
+
 
 class Data(unittest.TestCase):
     def test_gazetteer(self):
@@ -93,8 +114,48 @@ class Data(unittest.TestCase):
         self.assertEqual(caught.exception._render_traceback_(), [message])
 
     def test_shipped_files_exist(self):
-        for filename in ("middle-earth.png", "countries.geojson", "cities.csv"):
+        for filename in ("middle-earth.png", "countries.geojson", "cities.csv", "answer-key.csv"):
             self.assertTrue((DATA / filename).exists(), filename)
+
+    def test_answer_key(self):
+        """Section 1.6: a box around every label on the map whose name is in the gazetteer."""
+        from PIL import Image
+
+        key = ocr.load_answer_key()
+        width, height = Image.open(MAP_IMAGE).size
+        self.assertEqual(len(key), 70)                                      # "70 labels in all"
+        self.assertTrue(set(key["name"]) <= set(ocr.load_gazetteer()["name"]))
+        self.assertTrue(((key.left < key.right) & (key.top < key.bottom)).all())
+        self.assertTrue(((key.left >= 0) & (key.right <= width) & (key.top >= 0) & (key.bottom <= height)).all())
+        self.assertEqual(sorted(key.loc[key["name"].duplicated(keep=False), "name"].unique()),
+                         ["Ithilien", "Misty Mountains"])
+
+    def test_the_saved_places_against_the_answer_key(self):
+        """The catch-up file is OCR output too. Section 1.6 says what is right and wrong in it."""
+        places = ocr.load_reference_places().assign(ocr_text="", score=100.0)
+        graded = ocr.grade(places, ocr.load_answer_key())
+        # "Rhûn scores 100 ... But it read it off the lake label Sea of Rhun"
+        self.assertEqual(graded.loc["Rhûn", "verdict"], "wrong place")
+        self.assertEqual((graded["verdict"] == "right").sum(), len(graded) - 1)
+        # "more than 30 of the names on the map are missed", and Gondor is one of them
+        missed = ocr.missed(places, ocr.load_answer_key())
+        self.assertGreater(len(missed), 30)
+        self.assertIn("Gondor", missed)
+
+    def test_darker_than(self):
+        """Section 1.3: a higher darker_than lets more of the map through as "black"."""
+        import tempfile
+
+        import numpy as np
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as folder:
+            def black(threshold):
+                path = ocr.isolate_ink(MAP_IMAGE, Path(folder) / f"{threshold}.png", darker_than=threshold)
+                return (np.asarray(Image.open(path).convert("L")) < 128).mean()
+
+            self.assertLess(black(60), black(110))
+            self.assertGreater(black(200), 3 * black(110))                 # the coast and the rivers come back
 
 
 def bag_end_at_oxford():
@@ -191,6 +252,40 @@ class Georeferencing(unittest.TestCase):
         # "Umbar's -4 is luck: the sag there is about 35 miles, and the other errors happen to cancel it."
         self.assertEqual(miss(ours, "Umbar", "Cyprus"), -4)
         self.assertAlmostEqual(sag("Umbar", "Cyprus"), -35, delta=5)
+
+
+    def test_what_the_notebook_says_about_the_two_projections(self):
+        """Section 2.8 compares our projection with an equidistant cylindrical one."""
+        from pyproj.crs import ProjectedCRS
+        from pyproj.crs.coordinate_operation import EquidistantCylindricalConversion
+
+        lon, lat = georef.OXFORD
+        located, _ = land(bag_end_at_oxford())
+        level = ProjectedCRS(name="level", conversion=EquidistantCylindricalConversion(
+            longitude_natural_origin=lon, latitude_natural_origin=lat, latitude_first_parallel=lat))
+        table = georef.compare_projections(located, located.crs, level, far_away=georef.SPACE_NEEDLE)
+        true, ours, theirs = (table.iloc[:, i] for i in range(3))
+        rivendell, minas_tirith, miles, bearing = table.index
+        # Ours gets the far-away place exactly right, and misses Rivendell by 30 miles
+        self.assertEqual(ours[miles], true[miles])
+        self.assertEqual(ours[bearing], true[bearing])
+        self.assertEqual(ours[rivendell], -30)
+        # "puts Rivendell back on Oxford's latitude (give or take a few miles)"
+        self.assertLessEqual(abs(theirs[rivendell]), 5)
+        # "brings Minas Tirith about 70 miles closer to Florence"
+        self.assertAlmostEqual(abs(ours[minas_tirith]) - abs(theirs[minas_tirith]), 70, delta=5)
+        # "for Seattle it is out by hundreds of miles, and it points you almost due west"
+        self.assertGreater(theirs[miles] - true[miles], 200)
+        self.assertAlmostEqual(theirs[bearing], 270, delta=10)
+        # "The real shortest route to Seattle sets out north-west"
+        self.assertTrue(300 < true[bearing] < 330)
+
+    def test_city(self):
+        self.assertEqual(georef.city("lisbon"), georef.city("Lisbon"))
+        self.assertEqual(georef.utm_zone(*georef.city("Seattle")).number, 10)  # the quick check in 2.5
+        with self.assertRaises(ValueError) as caught:
+            georef.city("Minas Tirith")
+        self.assertIn("Did you mean", str(caught.exception))
 
 
 class Checks(unittest.TestCase):
@@ -406,6 +501,60 @@ class Terrain(unittest.TestCase):
         x0, y0 = to_utm.transform(*self.centre)
         x1, y1 = to_utm.transform(self.centre[0], self.centre[1] + 1000)
         self.assertAlmostEqual(np.degrees(np.arctan2(x1 - x0, y1 - y0)), 12, delta=1)
+        # "Up in Middle-earth coordinates ... is about 13 degrees off" true north,
+        # "Up in UTM is grid north ... 1.6 degrees east of zone 33's central meridian, it is about 1 degree off, the same way."
+        middle_earth_off = pyproj.Proj(self.crs).get_factors(lon, lat).meridian_convergence
+        utm_off = pyproj.Proj(zone.crs).get_factors(lon, lat).meridian_convergence
+        self.assertAlmostEqual(middle_earth_off, 13, delta=0.5)
+        self.assertAlmostEqual(utm_off, 1, delta=0.3)
+        self.assertAlmostEqual(lon - zone.central_meridian, 1.6, delta=0.1)
+        self.assertAlmostEqual(middle_earth_off - utm_off, 12, delta=0.5)
+
+    def surface(self, name, filtered=True, **options):
+        import pdal
+        import rasterio
+
+        zone = georef.utm_zone(*self.lonlat())
+        path = Path(self.folder.name) / f"{name}.tif"
+        pipeline = pdal.Reader.las(str(self.laz)).pipeline()
+        if filtered:
+            pipeline |= pdal.Filter.expression(expression="Classification != 7 && Classification != 18")
+        pipeline |= pdal.Filter.reprojection(out_srs=f"EPSG:{zone.epsg}")
+        pipeline |= pdal.Writer.gdal(str(path), resolution=30.0, **options)
+        pipeline.execute()
+        with rasterio.open(path) as surface:
+            return path, surface.read(1, masked=True)
+
+    def test_what_the_notebook_says_about_the_filter(self):
+        """Section 3.7: surfaces with and without the noise filter, and what radius and output_type do."""
+        import matplotlib
+
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+
+        filtered_path, filtered = self.surface("filtered", output_type="max")
+        unfiltered_path, unfiltered = self.surface("unfiltered", filtered=False, output_type="max")
+        _, tight = self.surface("tight", filtered=False, output_type="max", radius=15)
+        _, lowest = self.surface("lowest", filtered=False, output_type="min")
+        # "Smoke and wings stand up as magenta towers, more than 2,000 m above the summit"
+        self.assertGreater(unfiltered.max() - filtered.max(), 2000)
+        # "the bad readings below the ground do not show at all" with max ...
+        self.assertGreaterEqual(unfiltered.min(), filtered.min() - 150)
+        # "... With output_type="min" ... the smoke vanishes and the underground readings appear."
+        self.assertLess(lowest.max(), filtered.max())
+        self.assertLess(lowest.min(), filtered.min() - 100)
+        # "With radius=15 ... the surface fills with holes."
+        self.assertGreater(tight.mask.mean(), unfiltered.mask.mean() + 0.05)
+
+        shown = []
+        original, plt.show = plt.show, lambda: shown.append(plt.gcf())
+        try:
+            lidar.compare_surfaces(filtered_path, unfiltered_path, titles=["a", "b"])
+            lidar.compare_surfaces(filtered_path, unfiltered_path, same_scale=False)
+        finally:
+            plt.show = original
+            plt.close("all")
+        self.assertEqual(len(shown), 2)
 
     def test_a_survey_somewhere_else(self):
         import numpy as np

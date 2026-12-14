@@ -4,6 +4,8 @@ The notebook calls OCRmyPDF itself. These helpers do the plumbing around it:
 
 * ``read_words``   reads the text layer back out of the PDF  (pdfminer.six)
 * ``match_places`` cleans up OCR typos against a list of names (RapidFuzz)
+* ``grade``        marks each match right or wrong, against labels checked by eye
+* ``try_scores``   compares several ``min_score`` settings, using ``grade``
 * ``checkpoint``   checks that the places the next part needs were found
 * ``show``         draws what was found on top of the map      (Matplotlib)
 """
@@ -23,7 +25,7 @@ POINTS_PER_INCH = 72  # PDF coordinates are in points: 1/72 of an inch
 # --------------------------------------------------------------------------
 # Cleaning the image before OCR
 # --------------------------------------------------------------------------
-def isolate_ink(image_path, out_path, ink: str = "black"):
+def isolate_ink(image_path, out_path, ink: str = "black", darker_than: int = 110):
     """Save a copy of the map that keeps only one colour of ink, as black on white.
 
     Maps are busy: coastlines, rivers and colour fills all confuse OCR.
@@ -32,6 +34,9 @@ def isolate_ink(image_path, out_path, ink: str = "black"):
 
     ``ink`` is ``"black"`` (towns and regions on the workshop map),
     ``"red"`` (mountains) or ``"blue"`` (water). Uses Pillow and NumPy.
+
+    For black ink, a pixel is kept when even its brightest colour channel
+    (red, green or blue, each 0 to 255) is below ``darker_than``.
     """
     import numpy as np
     from PIL import Image
@@ -39,7 +44,7 @@ def isolate_ink(image_path, out_path, ink: str = "black"):
     pixels = np.asarray(Image.open(image_path).convert("RGB")).astype(int)
     red, green, blue = pixels[..., 0], pixels[..., 1], pixels[..., 2]
     if ink == "black":
-        keep = pixels.max(axis=2) < 110
+        keep = pixels.max(axis=2) < darker_than     # the line that picks out black ink
     elif ink == "red":
         keep = (red > green + 40) & (red > blue + 40) & (red < 215) & (green < 120)
     elif ink == "blue":
@@ -254,6 +259,77 @@ def load_reference_places() -> pd.DataFrame:
     return pd.read_csv(DATA / "reference-places.csv", index_col="name")
 
 
+def load_answer_key(path=None) -> pd.DataFrame:
+    """Every label on the workshop map whose name is in the gazetteer, checked by eye.
+
+    One row per label: the gazetteer ``name``, the ``label`` as printed
+    (``R.Lune``, ``Mt. Doom``, the spaced-out ``R h u n``), and the box it
+    fills on the map, in pixels: ``left``, ``top``, ``right``, ``bottom``.
+    A name printed twice, such as *Ithilien*, has two rows.
+    """
+    return pd.read_csv(path or DATA / "answer-key.csv", keep_default_na=False)
+
+
+def _on_its_label(place, name: str, answer_key: pd.DataFrame, margin: float) -> bool:
+    boxes = answer_key[answer_key["name"] == name]
+    return bool(
+        ((boxes["left"] - margin <= place["col"]) & (place["col"] <= boxes["right"] + margin)
+         & (boxes["top"] - margin <= place["row"]) & (place["row"] <= boxes["bottom"] + margin)).any()
+    )
+
+
+def grade(places: pd.DataFrame, answer_key: pd.DataFrame, margin: float = 20) -> pd.DataFrame:
+    """Mark every match right or wrong, by checking it against the answer key.
+
+    A match is ``right`` when its position falls on a label of that name
+    (give or take ``margin`` pixels). Otherwise it is wrong in one of two
+    ways: ``wrong place`` (the name is on the map, but somewhere else) or
+    ``not on this map``. Returns ``places`` with a ``verdict`` column.
+    """
+    verdicts = []
+    for name, place in places.iterrows():
+        if name not in set(answer_key["name"]):
+            verdicts.append("not on this map")
+        elif _on_its_label(place, name, answer_key, margin):
+            verdicts.append("right")
+        else:
+            verdicts.append("wrong place")
+    return places.assign(verdict=verdicts)
+
+
+def missed(places: pd.DataFrame, answer_key: pd.DataFrame) -> list[str]:
+    """Names printed on the map that ``places`` does not have right."""
+    right = set(grade(places, answer_key).query("verdict == 'right'").index)
+    return [name for name in dict.fromkeys(answer_key["name"]) if name not in right]
+
+
+def try_scores(words: pd.DataFrame, gazetteer: pd.DataFrame, answer_key: pd.DataFrame,
+               scores=(65, 78, 95)) -> pd.DataFrame:
+    """Run ``match_places`` once for each ``min_score``, and grade each result.
+
+    One row per setting: how many places were ``found``, how many of those
+    are ``right`` and ``wrong``, how many names on the map were ``missed``,
+    and which matches were the wrong ones.
+    """
+    on_the_map = answer_key["name"].nunique()
+    rows = []
+    for score in scores:
+        graded = grade(match_places(words, gazetteer, min_score=score), answer_key)
+        wrong = graded[graded["verdict"] != "right"]
+        right = len(graded) - len(wrong)
+        rows.append(
+            {
+                "min_score": score,
+                "found": len(graded),
+                "right": right,
+                "wrong": len(wrong),
+                "missed": on_the_map - right,
+                "the wrong ones": ", ".join(f"{name} ({text!r})" for name, text in wrong["ocr_text"].items()),
+            }
+        )
+    return pd.DataFrame(rows).set_index("min_score")
+
+
 class MissingPlaces(KeyError):
     """A place the next part needs is not in the table."""
 
@@ -296,11 +372,13 @@ KIND_COLOURS = {
 
 
 def show(image_path, words: pd.DataFrame | None = None, places: pd.DataFrame | None = None,
-         title: str | None = None, figsize=(13, 10)):
+         title: str | None = None, figsize=(13, 10), answer_key: pd.DataFrame | None = None):
     """Draw the map with OCR results on top.
 
     ``words`` are drawn as thin orange boxes (everything Tesseract read);
     ``places`` are drawn as labelled dots (what matched the gazetteer).
+    With an ``answer_key``, every label on it is outlined in grey, and
+    wrong matches are drawn as red crosses with a red name tag.
     """
     import matplotlib.pyplot as plt
     from matplotlib.patches import Rectangle
@@ -317,11 +395,25 @@ def show(image_path, words: pd.DataFrame | None = None, places: pd.DataFrame | N
                     fill=False, edgecolor="#ff7f0e", linewidth=1.0,
                 )
             )
+    if answer_key is not None:
+        for label in answer_key.itertuples():
+            ax.add_patch(
+                Rectangle(
+                    (label.left, label.top), label.right - label.left, label.bottom - label.top,
+                    fill=False, edgecolor="#777777", linewidth=1.0, linestyle="--",
+                )
+            )
+        places = grade(places, answer_key) if places is not None else None
     if places is not None:
         for name, p in places.iterrows():
             colour = KIND_COLOURS.get(p["kind"], "#d62728")
-            ax.plot(p["col"], p["row"], "o", color=colour, markersize=7,
-                    markeredgecolor="white", markeredgewidth=1.2)
+            if p.get("verdict", "right") != "right":
+                colour = "#e00000"
+                ax.plot(p["col"], p["row"], "X", color=colour, markersize=13,
+                        markeredgecolor="white", markeredgewidth=1.2)
+            else:
+                ax.plot(p["col"], p["row"], "o", color=colour, markersize=7,
+                        markeredgecolor="white", markeredgewidth=1.2)
             ax.annotate(
                 name, (p["col"], p["row"]), xytext=(7, 7), textcoords="offset points",
                 fontsize=9, color="white", weight="bold",
